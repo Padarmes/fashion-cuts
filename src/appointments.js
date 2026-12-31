@@ -76,6 +76,16 @@ export async function createBlock(db,data){
     return json({ok:true,id},201);
   }catch(e){return conflict(e);}
 }
+export async function updateBlock(db,id,data){
+  const previous=await db.prepare("SELECT starts_at,ends_at FROM availability_blocks WHERE id=?").bind(id).first();
+  if(!previous)return error("Bloqueo no encontrado.",404);
+  const reason=typeof data?.reason==="string"?data.reason.trim():"";
+  if((!validTimestamp(data?.starts_at)&&data?.starts_at!==previous.starts_at)||!validTimestamp(data?.ends_at)||data.ends_at<=data.starts_at||reason.length>500)return error("Selecciona un intervalo válido con término futuro.");
+  try{
+    const result=await db.prepare("UPDATE availability_blocks SET starts_at=?,ends_at=?,reason=? WHERE id=?").bind(data.starts_at,data.ends_at,reason,id).run();
+    return result.meta?.changes===1?json({ok:true}):error("Bloqueo no encontrado.",404);
+  }catch(e){return conflict(e);}
+}
 export async function deleteBlock(db,id){
   const result=await db.prepare("DELETE FROM availability_blocks WHERE id=?").bind(id).run();
   return result.meta?.changes===1?json({ok:true}):error("Bloqueo no encontrado.",404);
@@ -138,7 +148,7 @@ export async function weekCalendar(db,params){
     const day=start+i*DAY;
     if(day<today||day>today+90*DAY)continue;
     for(const b of busy){
-      if(b.starts_at<day+DAY&&b.ends_at>day)ranges.push([Math.max(0,(b.starts_at-day)/60),Math.min(1440,(b.ends_at-day)/60)]);
+      if(b.starts_at<day+DAY&&b.ends_at>day&&!(b.starts_at<=day&&b.ends_at>=day+DAY))ranges.push([Math.max(0,(b.starts_at-day)/60),Math.min(1440,(b.ends_at-day)/60)]);
     }
   }
   const rows=[];
@@ -163,4 +173,20 @@ export async function weekCalendar(db,params){
     }
   }
   return json({days,rows,hasHours:hours.length>0,durationMinutes});
+}
+
+
+// Private weekly agenda: exact appointment and block intervals, including cancelled history.
+export async function ownerWeek(db,params){
+  const start=parseDate(params.get("date"));
+  const today=Math.floor((now()-OFFSET)/DAY)*DAY+OFFSET;
+  const first=t=>t-((new Date((t-OFFSET)*1000).getUTCDay()+6)%7)*DAY;
+  if(start===null||first(start)!==start||start<first(today-90*DAY)||start>first(today+366*DAY))return error("Semana inválida.");
+  const end=start+7*DAY;
+  const result=await db.batch([
+    db.prepare("SELECT weekday,start_minute,end_minute FROM weekly_hours ORDER BY weekday,start_minute"),
+    db.prepare("SELECT id,service_id,service_name,duration_minutes,starts_at,ends_at,customer_name,customer_email,customer_phone,status,is_test FROM appointments WHERE starts_at<? AND ends_at>? ORDER BY starts_at").bind(end,start),
+    db.prepare("SELECT id,starts_at,ends_at,reason FROM availability_blocks WHERE starts_at<? AND ends_at>? ORDER BY starts_at").bind(end,start)
+  ]);
+  return json({start,hours:result[0].results,appointments:result[1].results,blocks:result[2].results});
 }

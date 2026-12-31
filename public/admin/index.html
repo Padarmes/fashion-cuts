@@ -4,12 +4,19 @@
 <main class="wrap owner-main"><h1>Mi salón</h1><p id="dashboard-message" role="status" aria-live="polite">Cargando…</p>
 <div id="dashboard" hidden>
 <section class="owner-card"><h2>Estado del negocio</h2><form id="status-form"><label for="opening">Atención</label><select id="opening" name="opening"><option value="automatic">Automático según horario</option><option value="open">Abierto</option><option value="closed">Cerrado</option></select><button class="button" type="submit">Guardar estado</button><span class="form-message" id="status-message" role="status"></span></form></section>
+<section class="owner-card owner-agenda" id="agenda-owner">
+<div class="owner-heading"><h2>Agenda de citas y bloqueos</h2><div class="agenda-quick"><button id="new-appointment" class="button button-small" type="button">Nueva cita</button><button id="new-block" class="button secondary button-small" type="button">Bloquear horario</button></div></div>
+<p>Selecciona una hora libre para agendar o bloquear. Pulsa una cita o bloqueo para editarlo.</p>
+<div class="owner-week-toolbar"><button type="button" id="owner-prev" aria-label="Semana anterior">‹</button><strong id="owner-week-label"></strong><button type="button" id="owner-next" aria-label="Semana siguiente">›</button><button id="owner-today" type="button">Hoy</button><button id="owner-reload" type="button">Actualizar</button><label class="owner-full-day"><input id="owner-full-day" type="checkbox"> Ver 24 horas</label></div>
+<div class="owner-legend"><span><i class="free"></i> Libre</span><span><i class="booked"></i> Cita</span><span><i class="blocked"></i> Bloqueado</span><span><i class="outside"></i> Fuera de atención</span></div>
+<p id="owner-agenda-message" role="status" aria-live="polite">Cargando agenda…</p>
+<div class="owner-agenda-scroll" tabindex="0" aria-label="Calendario semanal privado, desliza para ver las horas y días"><table id="owner-week-table" aria-label="Citas y bloqueos"><thead></thead><tbody></tbody></table></div>
+<details id="owner-history" hidden><summary>Citas canceladas de esta semana</summary><div id="owner-history-list"></div></details>
+</section>
 <section class="owner-card"><h2>Horarios de atención</h2><p>Agrega los intervalos de los días que atiendes. Los días sin intervalos se considerarán cerrados.</p><div id="hours"></div><div class="owner-actions"><button id="add-hour" class="button secondary" type="button">Agregar horario</button><button id="save-hours" class="button" type="button">Guardar horarios</button></div><p id="hours-message" class="form-message" role="status"></p></section>
 <section class="owner-card"><h2>Servicios</h2><p>Configura los precios y duraciones reales. Puedes ocultar cada servicio.</p><div id="services"></div></section>
 <section class="owner-card"><h2>Reservas públicas</h2><p>Prueba el formulario desde tu sesión privada. Las citas de prueba se guardan en la agenda, se marcan como prueba y no se envían por Google.</p><a class="button secondary" href="/#agenda">Probar como cliente</a><form id="booking-settings"><label for="booking-contact-email">Correo de contacto del salón para consultas sobre datos</label><input id="booking-contact-email" type="email" maxlength="254" placeholder="Correo del negocio"><label><input type="checkbox" id="booking-enabled"> Abrir reservas reales a clientes</label><p>Para abrirlas, configura horarios, duraciones, correo de contacto y Google Calendar.</p><button type="submit" class="button">Guardar configuración</button><p id="booking-settings-message" class="form-message" role="status"></p></form></section>
 <section class="owner-card"><h2>Google Calendar</h2><p>Conecta la cuenta del salón para crear un calendario privado de Fashion Cuts. Las citas nuevas o modificadas se sincronizarán y Google notificará a los invitados.</p><p id="calendar-info" role="status">Comprobando conexión…</p><div class="owner-actions"><button id="calendar-connect" class="button" type="button" disabled>Conectar Google Calendar</button><button id="calendar-import" class="button secondary" type="button" hidden>Sincronizar citas existentes</button><button id="calendar-sync" class="button secondary" type="button" hidden>Sincronizar pendientes</button></div></section>
-<section class="owner-card" id="agenda-owner"><div class="owner-heading"><h2>Citas</h2><button id="new-appointment" class="button" type="button">Nueva cita</button></div><p>Registra citas acordadas por WhatsApp, teléfono o presencialmente. Si Google Calendar está conectado, se programará la sincronización y las invitaciones.</p><p id="appointment-info" role="status"></p><div id="appointments"></div></section>
-<section class="owner-card"><div class="owner-heading"><h2>Bloqueos de disponibilidad</h2><button id="new-block" class="button" type="button">Bloquear horario</button></div><p>Bloquea vacaciones, descansos o fechas sin atención.</p><p id="block-message" role="status"></p><div id="blocks"></div></section>
 </div></main>
 <dialog id="appointment-dialog" aria-labelledby="appointment-title"><form method="dialog"><button class="close" aria-label="Cerrar">×</button></form>
 <h2 id="appointment-title">Nueva cita</h2><form id="appointment-form">
@@ -19,13 +26,15 @@
 <label for="a-name">Nombre del cliente</label><input id="a-name" maxlength="100" required>
 <label for="a-email">Correo electrónico</label><input id="a-email" type="email" maxlength="254" required>
 <label for="a-phone">Teléfono (opcional)</label><input id="a-phone" type="tel" maxlength="32">
-<p id="appointment-form-message" class="form-message" role="status"></p><button type="submit" class="button">Guardar cita</button>
+<p id="appointment-form-message" class="form-message" role="status"></p><div class="owner-actions"><button type="submit" class="button">Guardar cita</button><button type="button" id="cancel-appointment" class="button secondary danger" hidden>Cancelar cita</button></div>
 </form></dialog>
 <dialog id="block-dialog" aria-labelledby="block-title"><form method="dialog"><button class="close" aria-label="Cerrar">×</button></form>
 <h2 id="block-title">Bloquear horario</h2><form id="block-form">
 <label for="b-start">Desde (Colombia)</label><input id="b-start" type="datetime-local" required>
 <label for="b-end">Hasta (Colombia)</label><input id="b-end" type="datetime-local" required>
 <label for="b-reason">Motivo (privado, opcional)</label><input id="b-reason" maxlength="500">
-<p id="block-form-message" class="form-message" role="status"></p><button type="submit" class="button">Guardar bloqueo</button>
+<p id="block-form-message" class="form-message" role="status"></p><div class="owner-actions"><button type="submit" class="button">Guardar bloqueo</button><button type="button" id="delete-block" class="button secondary danger" hidden>Quitar bloqueo</button></div>
 </form></dialog>
+<dialog id="slot-dialog" aria-labelledby="slot-title"><form method="dialog"><button class="close" aria-label="Cerrar">×</button></form><h2 id="slot-title">Horario seleccionado</h2><p id="slot-summary"></p><div class="owner-actions"><button id="slot-appointment" type="button" class="button">Crear cita</button><button id="slot-block" type="button" class="button secondary">Bloquear horario</button></div></dialog>
+<dialog id="event-dialog" aria-labelledby="event-title"><form method="dialog"><button class="close" aria-label="Cerrar">×</button></form><h2 id="event-title">Detalle del horario</h2><div id="event-details"></div><div class="owner-actions"><button type="button" id="event-edit" class="button">Editar</button></div></dialog>
 </body></html>

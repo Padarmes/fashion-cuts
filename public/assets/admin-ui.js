@@ -44,20 +44,12 @@ function serviceForm(s){
 $("logout").addEventListener("click",async()=>{try{await api("/api/auth/logout","POST",{});location.replace("/iniciar/");}catch(e){$("dashboard-message").textContent=e.message;}});
 $("status-form").addEventListener("submit",e=>{e.preventDefault();action(e.submitter,$("status-message"),()=>api("/api/admin/status","PUT",{opening_override:$("opening").value}));});
 $("add-hour").addEventListener("click",()=>hourRow());
-$("save-hours").addEventListener("click",()=>action($("save-hours"),$("hours-message"),()=>{
+$("save-hours").addEventListener("click",()=>action($("save-hours"),$("hours-message"),async()=>{
   const hours=[...document.querySelectorAll(".hour-row")].map(r=>({weekday:Number(r.querySelector(".day").value),start_minute:parseMinute(r.querySelector(".start").value),end_minute:parseMinute(r.querySelector(".end").value)}));
   if(hours.some(r=>!Number.isFinite(r.start_minute)||!Number.isFinite(r.end_minute)))throw Error("Completa todos los horarios.");
-  return api("/api/admin/hours","PUT",{hours});
+  await api("/api/admin/hours","PUT",{hours});await refreshOwnerWeek();
 }));
-(async()=>{
-  try{
-    const data=await api("/api/admin/dashboard");
-    $("opening").value=data.settings.opening_override;
-    data.hours.forEach(hourRow);data.services.forEach(serviceForm);
-    await Promise.all([refreshAppointments(),refreshBlocks(),refreshCalendar(),refreshBookingSettings()]);
-    $("dashboard-message").textContent="";$("dashboard").hidden=false;
-  }catch(e){$("dashboard-message").textContent=e.message;}
-})();
+
 
 
 // Manage owner-created and existing appointments. The server validates authorization and overlaps.
@@ -66,32 +58,7 @@ const localDateTime=seconds=>new Date((seconds-5*3600)*1000).toISOString().slice
 const utcSeconds=value=>Math.floor(Date.parse(value+":00-05:00")/1000);
 const dateLabel=seconds=>new Date(seconds*1000).toLocaleString("es-CO",{timeZone:"America/Bogota",dateStyle:"medium",timeStyle:"short"});
 const states={confirmed:"Confirmada",cancelled:"Cancelada",completed:"Completada",no_show:"No asistió"};
-async function refreshAppointments(){
-  const result=await api("/api/admin/appointments");
-  const target=$("appointments");target.replaceChildren();
-  $("appointment-info").textContent=result.appointments.length?"":"No hay citas registradas.";
-  for(const a of result.appointments){
-    const card=el("article",undefined,{className:"appointment"});
-    const headline=el("div",undefined,{className:"owner-heading"});
-    headline.append(el("strong",a.is_test?"Prueba · "+a.customer_name:a.customer_name),el("span",states[a.status]||a.status,{className:"appointment-badge "+a.status}));
-    card.append(headline,el("p",a.service_name+" · "+a.duration_minutes+" min · "+dateLabel(a.starts_at)+" – "+new Date(a.ends_at*1000).toLocaleTimeString("es-CO",{timeZone:"America/Bogota",hour:"numeric",minute:"2-digit"})),el("p",a.customer_email+(a.customer_phone?" · "+a.customer_phone:"")));
-    if(a.status==="confirmed"){
-      const controls=el("div",undefined,{className:"owner-actions"});
-      const edit=el("button","Editar / reprogramar",{className:"button secondary",type:"button"});
-      edit.addEventListener("click",()=>openAppointment(a).catch(e=>$("appointment-info").textContent=e.message));
-      const cancel=el("button","Cancelar cita",{className:"button secondary danger",type:"button"});
-      cancel.addEventListener("click",async()=>{
-        if(!window.confirm("¿Cancelar esta cita? Se liberará su horario."))return;
-        cancel.disabled=true;
-        try{await api("/api/admin/appointments/"+a.id,"DELETE",{});await refreshAppointments();$("appointment-info").textContent="Cita cancelada.";}
-        catch(e){$("appointment-info").textContent=e.message;cancel.disabled=false;}
-      });
-      controls.append(edit,cancel);card.append(controls);
-    }
-    target.append(card);
-  }
-}
-async function openAppointment(a=null){
+async function openAppointment(a=null,chosenStart=null){
   const data=await api("/api/admin/dashboard");
   editingAppointment=a;
   const select=$("a-service");select.replaceChildren(new Option("Seleccionar servicio",""));
@@ -102,7 +69,8 @@ async function openAppointment(a=null){
   if(a&&!Array.from(select.options).some(o=>o.value===a.service_id))select.add(new Option(a.service_name,a.service_id));
   select.value=a?.service_id||"";
   $("appointment-title").textContent=a?"Editar cita":"Nueva cita";
-  $("a-start").value=a?localDateTime(a.starts_at):"";
+  $("a-start").value=a?localDateTime(a.starts_at):chosenStart!==null?localDateTime(chosenStart):"";
+  $("cancel-appointment").hidden=!a;
   $("a-duration").value=a?.duration_minutes??"";updateEndPreview();
   $("a-start").min=a?"":localDateTime(Math.floor(Date.now()/60000)*60);
   $("a-name").value=a?.customer_name||"";$("a-email").value=a?.customer_email||"";$("a-phone").value=a?.customer_phone||"";
@@ -120,42 +88,180 @@ $("a-service").addEventListener("change",()=>{
 });
 $("a-start").addEventListener("input",updateEndPreview);
 $("a-duration").addEventListener("input",updateEndPreview);
-$("new-appointment").addEventListener("click",()=>openAppointment().catch(e=>$("appointment-info").textContent=e.message));
+$("new-appointment").addEventListener("click",()=>openAppointment().catch(e=>$("owner-agenda-message").textContent=e.message));
 $("appointment-form").addEventListener("submit",async event=>{
   event.preventDefault();const button=event.submitter,message=$("appointment-form-message");button.disabled=true;message.textContent="Guardando…";
   try{
     const body={service_id:$("a-service").value,starts_at:utcSeconds($("a-start").value),duration_minutes:Number($("a-duration").value),customer_name:$("a-name").value,customer_email:$("a-email").value,customer_phone:$("a-phone").value};
     if(!Number.isFinite(body.starts_at))throw Error("Fecha inválida.");
     await api(editingAppointment?"/api/admin/appointments/"+editingAppointment.id:"/api/admin/appointments",editingAppointment?"PUT":"POST",body);
-    $("appointment-dialog").close();await refreshAppointments();$("appointment-info").textContent="Cita guardada. Comprueba el estado de Google Calendar.";
+    $("appointment-dialog").close();await refreshOwnerWeek();$("owner-agenda-message").textContent="Cita guardada.";
   }catch(e){message.textContent=e.message;}finally{button.disabled=false;}
 });
-async function refreshBlocks(){
-  const result=await api("/api/admin/blocks");$("blocks").replaceChildren();
-  $("block-message").textContent=result.blocks.length?"":"No hay bloqueos futuros.";
-  for(const b of result.blocks){
-    const card=el("article",undefined,{className:"appointment"});
-    card.append(el("strong",dateLabel(b.starts_at)+" – "+dateLabel(b.ends_at)),el("p",b.reason||"Horario bloqueado"));
-    const button=el("button","Quitar bloqueo",{className:"button secondary",type:"button"});
-    button.addEventListener("click",async()=>{
-      if(!window.confirm("¿Liberar este intervalo?"))return;
-      button.disabled=true;try{await api("/api/admin/blocks/"+b.id,"DELETE",{});await refreshBlocks();}catch(e){$("block-message").textContent=e.message;button.disabled=false;}
-    });
-    card.append(button);$("blocks").append(card);
-  }
-}
-$("new-block").addEventListener("click",()=>{
-  $("block-form").reset();$("block-form-message").textContent="";$("block-dialog").showModal();
+$("cancel-appointment").addEventListener("click",async()=>{
+  if(!editingAppointment||!window.confirm("¿Cancelar esta cita? Se liberará su horario."))return;
+  const button=$("cancel-appointment");button.disabled=true;
+  try{
+    await api("/api/admin/appointments/"+editingAppointment.id,"DELETE",{});$("appointment-dialog").close();
+    await refreshOwnerWeek();$("owner-agenda-message").textContent="Cita cancelada.";
+  }catch(e){$("appointment-form-message").textContent=e.message;}finally{button.disabled=false;}
 });
+
+let editingBlock=null;
+function openBlock(block=null,start=null,end=null){
+  editingBlock=block;$("block-form").reset();
+  $("block-title").textContent=block?"Editar bloqueo":"Bloquear horario";
+  $("b-start").value=block?localDateTime(block.starts_at):start!==null?localDateTime(start):"";
+  $("b-end").value=block?localDateTime(block.ends_at):end!==null?localDateTime(end):"";
+  $("b-reason").value=block?.reason||"";$("delete-block").hidden=!block;
+  $("block-form-message").textContent="";$("block-dialog").showModal();
+}
+$("new-block").addEventListener("click",()=>openBlock());
 $("block-form").addEventListener("submit",async event=>{
   event.preventDefault();const button=event.submitter,message=$("block-form-message");button.disabled=true;message.textContent="Guardando…";
   try{
     const starts_at=utcSeconds($("b-start").value),ends_at=utcSeconds($("b-end").value);
     if(!Number.isFinite(starts_at)||!Number.isFinite(ends_at))throw Error("Completa ambas fechas.");
-    await api("/api/admin/blocks","POST",{starts_at,ends_at,reason:$("b-reason").value});
-    $("block-dialog").close();await refreshBlocks();$("block-message").textContent="Horario bloqueado.";
+    await api(editingBlock?"/api/admin/blocks/"+editingBlock.id:"/api/admin/blocks",editingBlock?"PUT":"POST",{starts_at,ends_at,reason:$("b-reason").value});
+    $("block-dialog").close();await refreshOwnerWeek();$("owner-agenda-message").textContent="Horario bloqueado.";
   }catch(e){message.textContent=e.message;}finally{button.disabled=false;}
 });
+$("delete-block").addEventListener("click",async()=>{
+  if(!editingBlock||!window.confirm("¿Liberar este intervalo?"))return;
+  const button=$("delete-block");button.disabled=true;
+  try{
+    await api("/api/admin/blocks/"+editingBlock.id,"DELETE",{});$("block-dialog").close();
+    await refreshOwnerWeek();$("owner-agenda-message").textContent="Bloqueo eliminado.";
+  }catch(e){$("block-form-message").textContent=e.message;}finally{button.disabled=false;}
+});
+
+// Owner-only calendar. Exact dates are calculated in Colombia, independent of device timezone.
+const DAY=86400, SLOT=900;
+const clock=()=>Math.floor(Date.now()/1000);
+const localDay=t=>Math.floor((t-18000)/DAY)*DAY+18000;
+const firstMonday=t=>{const start=localDay(t);return start-((new Date((start-18000)*1000).getUTCDay()+6)%7)*DAY;};
+const ownerISO=t=>new Date((t-18000)*1000).toISOString().slice(0,10);
+const shortDate=t=>new Intl.DateTimeFormat("es-CO",{day:"numeric",month:"short",timeZone:"America/Bogota"}).format(new Date(t*1000));
+const timeLabel=t=>new Intl.DateTimeFormat("es-CO",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"America/Bogota"}).format(new Date(t*1000));
+let ownerWeekStart=firstMonday(clock()),ownerWeekRevision=0,ownerWeekData=null,chosenSlot=null,eventChoice=null;
+const agendaMessage=$("owner-agenda-message");
+const reportError=e=>agendaMessage.textContent=e.message||"No se pudo abrir el horario.";
+const canCreate=t=>t>=clock()-60&&t<=clock()+366*DAY;
+function slotMenu(start){
+  chosenSlot=start;$("slot-summary").textContent=dateLabel(start);
+  $("slot-dialog").showModal();
+}
+$("slot-appointment").addEventListener("click",()=>{
+  if(chosenSlot===null)return;
+  $("slot-dialog").close();openAppointment(null,chosenSlot).catch(reportError);
+});
+$("slot-block").addEventListener("click",()=>{
+  if(chosenSlot===null)return;
+  $("slot-dialog").close();openBlock(null,chosenSlot,chosenSlot+SLOT);
+});
+function eventMenu(item,type){
+  eventChoice={item,type};
+  const details=$("event-details");details.replaceChildren();
+  $("event-title").textContent=type==="booked"?"Detalle de cita":"Horario bloqueado";
+  if(type==="booked"){
+    details.append(el("strong",(item.is_test?"Prueba · ":"")+item.customer_name),el("p",item.service_name+" · "+item.duration_minutes+" min"),el("p",item.customer_email+(item.customer_phone?" · "+item.customer_phone:"")),el("p",states[item.status]||item.status));
+  }else details.append(el("strong",item.reason||"Bloqueo de disponibilidad"));
+  details.append(el("p",dateLabel(item.starts_at)+" – "+dateLabel(item.ends_at)));
+  $("event-edit").hidden=type==="booked"&&item.status!=="confirmed";
+  $("event-edit").textContent=type==="booked"?"Editar / reprogramar":"Editar o quitar bloqueo";
+  $("event-dialog").showModal();
+}
+$("event-edit").addEventListener("click",()=>{
+  if(!eventChoice)return;
+  const {item,type}=eventChoice;$("event-dialog").close();
+  if(type==="booked")openAppointment(item).catch(reportError);else openBlock(item);
+});
+function gridRange(data,start){
+  if($("owner-full-day").checked)return [0,1440];
+  const ranges=data.hours.map(h=>[h.start_minute,h.end_minute]);
+  for(const item of [...data.appointments.filter(a=>a.status!=="cancelled"),...data.blocks]){
+    for(let d=0;d<7;d++){
+      const day=start+d*DAY;
+      if(item.starts_at>=day+DAY||item.ends_at<=day)continue;
+      // Full-day blocks fill the normal visible hours instead of expanding the grid.
+      if(item.starts_at<=day&&item.ends_at>=day+DAY)continue;
+      ranges.push([Math.max(0,(item.starts_at-day)/60),Math.min(1440,(item.ends_at-day)/60)]);
+    }
+  }
+  if(!ranges.length)return [480,1080];
+  return [Math.floor(Math.min(...ranges.map(r=>r[0]))/15)*15,Math.ceil(Math.max(...ranges.map(r=>r[1]))/15)*15];
+}
+function renderOwnerWeek(){
+  if(!ownerWeekData)return;
+  const data=ownerWeekData,start=data.start;
+  const [min,max]=gridRange(data,start);
+  const table=$("owner-week-table");table.tHead.replaceChildren();table.tBodies[0].replaceChildren();
+  const row=table.tHead.insertRow();const timeHead=el("th","Hora");timeHead.scope="col";row.append(timeHead);
+  const active=data.appointments.filter(a=>a.status!=="cancelled");
+  for(let d=0;d<7;d++){
+    const day=start+d*DAY,th=el("th");th.scope="col";
+    th.append(el("strong",days[d].slice(0,3)+" "+shortDate(day)));
+    if(day===localDay(clock()))th.classList.add("today");
+    const dayBlock=data.blocks.find(b=>b.starts_at<=day&&b.ends_at>=day+DAY);
+    const blockStart=Math.max(day,Math.ceil(clock()/60)*60),end=day+DAY;
+    const button=el("button",dayBlock?"Ver bloqueo":day===localDay(clock())?"Bloq. resto":"Bloq. día",{type:"button",className:"owner-day-block"});
+    button.disabled=!dayBlock&&(!canCreate(blockStart)||blockStart>=end||!canCreate(end));
+    button.title=dayBlock?"Editar bloqueo de día completo":"Bloquear "+(blockStart>day?"el resto del día":days[d]+" completo");
+    button.addEventListener("click",()=>dayBlock?eventMenu(dayBlock,"blocked"):openBlock(null,blockStart,end));
+    th.append(button);row.append(th);
+  }
+  const fragment=document.createDocumentFragment();
+  for(let m=min;m<max;m+=15){
+    const tr=el("tr"),th=el("th",minuteText(m));th.scope="row";tr.append(th);
+    for(let d=0;d<7;d++){
+      const base=start+d*DAY,t=base+m*60,td=el("td");
+      const events=[
+        ...active.filter(a=>a.starts_at<t+SLOT&&a.ends_at>t).map(item=>({item,type:"booked"})),
+        ...data.blocks.filter(b=>b.starts_at<t+SLOT&&b.ends_at>t).map(item=>({item,type:"blocked"}))
+      ];
+      if(events.length){
+        for(const {item,type} of events){
+          const first=t===base+min*60||item.starts_at>=t;
+          const summary=type==="booked"?(item.is_test?"Prueba · ":"")+item.customer_name:item.reason||"Bloqueado";
+          const button=el("button",first?summary:"",{type:"button",className:"owner-slot "+type+(first?"":" continued")});
+          const desc=summary+" · "+dateLabel(item.starts_at)+" – "+dateLabel(item.ends_at);
+          button.title=desc;button.setAttribute("aria-label",desc+", ver detalles");button.addEventListener("click",()=>eventMenu(item,type));td.append(button);
+        }
+      }else{
+        const inHours=data.hours.some(h=>h.weekday===d+1&&m>=h.start_minute&&m<h.end_minute),future=canCreate(t);
+        const button=el("button",future?"+":"—",{type:"button",className:"owner-slot "+(future&&inHours?"free":"outside"),disabled:!future});
+        const desc=dateLabel(t)+(inHours?", dentro de atención":", fuera de atención");
+        button.title=desc;button.setAttribute("aria-label",future?desc+", crear cita o bloqueo":desc+", hora pasada");
+        if(future)button.addEventListener("click",()=>slotMenu(t));td.append(button);
+      }
+      tr.append(td);
+    }
+    fragment.append(tr);
+  }
+  table.tBodies[0].append(fragment);
+  const cancelled=data.appointments.filter(a=>a.status==="cancelled");
+  $("owner-history").hidden=!cancelled.length;$("owner-history-list").replaceChildren();
+  for(const a of cancelled)$("owner-history-list").append(el("p",dateLabel(a.starts_at)+" · "+a.customer_name+" · "+a.service_name));
+}
+async function refreshOwnerWeek(){
+  const rev=++ownerWeekRevision,start=ownerWeekStart;
+  ownerWeekData=null;
+  $("owner-week-label").textContent=shortDate(start)+" – "+shortDate(start+6*DAY)+" "+ownerISO(start+6*DAY).slice(0,4);
+  $("owner-prev").disabled=start<=firstMonday(clock()-90*DAY);
+  $("owner-next").disabled=start>=firstMonday(clock()+366*DAY);
+  $("owner-week-table").tHead.replaceChildren();$("owner-week-table").tBodies[0].replaceChildren();$("owner-history").hidden=true;
+  agendaMessage.textContent="Cargando agenda…";
+  try{
+    const data=await api("/api/admin/week?date="+ownerISO(start));
+    if(rev!==ownerWeekRevision)return;
+    ownerWeekData=data;renderOwnerWeek();agendaMessage.textContent="";
+  }catch(e){if(rev===ownerWeekRevision)reportError(e);}
+}
+$("owner-prev").addEventListener("click",()=>{if(!$("owner-prev").disabled){ownerWeekStart-=7*DAY;refreshOwnerWeek();}});
+$("owner-next").addEventListener("click",()=>{if(!$("owner-next").disabled){ownerWeekStart+=7*DAY;refreshOwnerWeek();}});
+$("owner-today").addEventListener("click",()=>{ownerWeekStart=firstMonday(clock());refreshOwnerWeek();});
+$("owner-reload").addEventListener("click",refreshOwnerWeek);
+$("owner-full-day").addEventListener("change",renderOwnerWeek);
 
 async function refreshCalendar(){
   const data=await api("/api/admin/calendar");
@@ -192,3 +298,13 @@ async function refreshBookingSettings(){
 $("booking-settings").addEventListener("submit",event=>{
   event.preventDefault();action(event.submitter,$("booking-settings-message"),()=>api("/api/admin/booking","PUT",{contact:$("booking-contact-email").value,enabled:$("booking-enabled").checked}));
 });
+
+(async()=>{
+  try{
+    const data=await api("/api/admin/dashboard");
+    $("opening").value=data.settings.opening_override;
+    data.hours.forEach(hourRow);data.services.forEach(serviceForm);
+    await Promise.all([refreshOwnerWeek(),refreshCalendar(),refreshBookingSettings()]);
+    $("dashboard-message").textContent="";$("dashboard").hidden=false;
+  }catch(e){$("dashboard-message").textContent=e.message;}
+})();
