@@ -1,5 +1,18 @@
 {
   "name": "fashion-cuts",
   "compatibility_date": "2026-12-31",
-  "assets": { "directory": "./public" }
+  "main": "./src/worker.js",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "fashion-cuts-db",
+      "database_id": "d81e277e-fc48-44e6-bfe2-fb9ff85eb1a5",
+      "migrations_dir": "migrations"
+    }
+  ]
 }
