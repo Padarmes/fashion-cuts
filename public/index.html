@@ -62,8 +62,15 @@
       </div>
     </section>
     <section class="wrap booking-section" id="agenda">
-      <div class="booking-copy"><p class="eyebrow">RESERVAS</p><h2>Haz tiempo para ti.</h2><p>Selecciona el servicio que deseas. Pronto podrás consultar horarios disponibles y reservar directamente desde esta página.</p><button type="button" class="button" data-book>Elegir servicio</button></div>
-      <div class="booking-note"><span class="status-dot"></span><h3 id="booking-state">Agenda en preparación</h3><p id="booking-state-detail">Consulta el servicio y los horarios cuando la agenda esté habilitada.</p><ol><li>Seleccionar el servicio</li><li>Elegir fecha y hora disponibles</li><li>Recibir confirmación por correo</li></ol></div>
+      <div class="booking-copy"><p class="eyebrow">RESERVAS</p><h2>Haz tiempo para ti.</h2><p>Selecciona el servicio que deseas. Consulta los horarios de atención y elige un espacio para tu próximo servicio.</p><button type="button" class="button" data-book>Elegir servicio</button></div>
+      <div class="booking-note"><span class="status-dot"></span><h3 id="booking-state">Agenda en preparación</h3><p id="booking-state-detail">Consulta los horarios en el calendario semanal.</p><ol><li>Seleccionar el servicio</li><li>Elegir fecha y hora disponibles</li><li>Recibir confirmación por correo</li></ol></div>
+      <div class="weekly-calendar" aria-labelledby="calendar-title">
+        <div class="calendar-heading"><div><h3 id="calendar-title">Calendario de disponibilidad</h3><p>Hora de Colombia · intervalos de 15 minutos</p></div><label for="calendar-service">Servicio<select id="calendar-service"><option value="">Todos los horarios</option></select></label></div>
+        <div class="calendar-toolbar"><button type="button" id="week-prev" aria-label="Semana anterior">‹</button><strong id="week-label"></strong><button type="button" id="week-next" aria-label="Semana siguiente">›</button><button type="button" id="week-refresh" class="calendar-refresh">Actualizar</button></div>
+        <div class="calendar-legend"><span><i class="available"></i> Libre</span><span><i class="busy"></i> Ocupado / bloqueado</span><span><i class="closed"></i> No disponible</span><span><i class="unfit"></i> No cabe el servicio</span></div>
+        <p class="calendar-status" id="calendar-status" role="status" aria-live="polite">Consultando horarios…</p>
+        <div class="calendar-scroll" tabindex="0" aria-label="Calendario semanal, desliza para ver todos los días"><table id="calendar-table" aria-label="Disponibilidad semanal"><thead></thead><tbody></tbody></table></div>
+      </div>
     </section>
     <section class="location-section" id="ubicacion"><div class="wrap location-row"><div><p class="eyebrow">ENCUÉNTRANOS</p><h2>Fashion Cuts en Garzón</h2><p>Garzón, Huila, Colombia.</p></div><a class="button button-light" href="https://www.google.com/maps/search/?api=1&amp;query=Fashion+Cuts+Garz%C3%B3n+Huila" target="_blank" rel="noopener noreferrer">Buscar en Google Maps</a></div></section>
   </main>

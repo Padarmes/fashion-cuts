@@ -109,3 +109,53 @@ export async function availability(db,params,owner=false){
   }
   return json({enabled,slots});
 }
+
+// Public weekly view. Only intervals and availability states leave the database.
+export async function weekCalendar(db,params){
+  const id=params.get("service")||"",start=parseDate(params.get("date")),current=now();
+  const today=Math.floor((current-OFFSET)/DAY)*DAY+OFFSET;
+  const weekday=t=>(new Date((t-OFFSET)*1000).getUTCDay()||7);
+  const first=t=>t-(weekday(t)-1)*DAY;
+  if(start===null||weekday(start)!==1||start<first(today)||start>first(today+90*DAY)||id&&!validId(id))return error("Semana o servicio inválido.");
+  const end=start+7*DAY;
+  const results=await db.batch([
+    db.prepare("SELECT weekday,start_minute,end_minute FROM weekly_hours ORDER BY weekday,start_minute"),
+    db.prepare("SELECT starts_at,ends_at FROM appointments WHERE status<>'cancelled' AND starts_at<? AND ends_at>?").bind(end,Math.max(start,today)),
+    db.prepare("SELECT starts_at,ends_at FROM availability_blocks WHERE starts_at<? AND ends_at>?").bind(end,Math.max(start,today)),
+    db.prepare("SELECT duration_minutes FROM services WHERE id=? AND active=1").bind(id)
+  ]);
+  const hours=results[0].results,busy=[...results[1].results,...results[2].results];
+  if(id&&!results[3].results.length)return error("Servicio no disponible.");
+  const durationMinutes=results[3].results[0]?.duration_minutes||null;
+  const days=Array.from({length:7},(_,i)=>({date:new Date((start+i*DAY-OFFSET)*1000).toISOString().slice(0,10),weekday:i+1}));
+  const ranges=hours.map(h=>[h.start_minute,h.end_minute]);
+  for(let i=0;i<7;i++){
+    const day=start+i*DAY;
+    if(day<today||day>today+90*DAY)continue;
+    for(const b of busy){
+      if(b.starts_at<day+DAY&&b.ends_at>day)ranges.push([Math.max(0,(b.starts_at-day)/60),Math.min(1440,(b.ends_at-day)/60)]);
+    }
+  }
+  const rows=[];
+  if(ranges.length){
+    const min=Math.floor(Math.min(...ranges.map(r=>r[0]))/SLOT_MINUTES)*SLOT_MINUTES;
+    const max=Math.ceil(Math.max(...ranges.map(r=>r[1]))/SLOT_MINUTES)*SLOT_MINUTES;
+    for(let minute=min;minute<max;minute+=SLOT_MINUTES){
+      const cells=days.map((d,i)=>{
+        const day=start+i*DAY,starts_at=day+minute*60;
+        const overlaps=finish=>busy.some(b=>b.starts_at<finish&&b.ends_at>starts_at);
+        const intervals=hours.filter(h=>h.weekday===d.weekday&&minute>=h.start_minute&&minute<h.end_minute);
+        let status;
+        if(starts_at<=current||day>today+90*DAY)status="closed";
+        else if(durationMinutes&&intervals.some(h=>minute+durationMinutes<=h.end_minute)&&!overlaps(starts_at+durationMinutes*60))status="available";
+        else if(overlaps(starts_at+SLOT_MINUTES*60))status="busy";
+        else if(!intervals.length)status="closed";
+        else if(!durationMinutes)status="free";
+        else status="unfit";
+        return {status,starts_at};
+      });
+      rows.push({minute,cells});
+    }
+  }
+  return json({days,rows,hasHours:hours.length>0,durationMinutes});
+}

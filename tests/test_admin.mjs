@@ -132,7 +132,24 @@ assert.equal(db.prepare("SELECT is_test FROM appointments WHERE id=?").get(testI
 assert.equal(db.prepare("SELECT count(*) n FROM calendar_sync_jobs WHERE appointment_id=?").get(testId).n,0);
 assert.equal((await req("/api/booking","POST",testBody,session)).status,200);
 assert.equal((await req("/api/booking","POST",{...testBody,request_id:crypto.randomUUID()},session)).status,409);
+
+const weekDate=new Date(Date.parse(futureDate+"T00:00:00Z")-(weekday-1)*86400000).toISOString().slice(0,10);
+const weekPath="/api/week?service=corte-masculino&date="+weekDate;
+const weekResponse=await req(weekPath);assert.equal(weekResponse.status,200);
+const weekly=await weekResponse.json();
+assert.equal(weekly.days.length,7);
+const weeklyCells=weekly.rows.flatMap(row=>row.cells);
+assert.equal(weeklyCells.find(c=>c.starts_at===testStart).status,"busy");
+assert.ok(weeklyCells.some(c=>c.status==="available"));
+assert.ok(weeklyCells.some(c=>c.status==="closed"));
+assert.ok(!JSON.stringify(weekly).includes("prueba@example.invalid"));
+assert.equal((await req("/api/week?date=2026-02-30")).status,400);
+const ownerAvailable=await (await req("/api/availability?service=corte-masculino&date="+futureDate,"GET",undefined,session)).json();
+assert.deepEqual(weekly.rows.map(r=>r.cells[weekday-1]).filter(c=>c.status==="available").map(c=>c.starts_at),ownerAvailable.slots.map(s=>s.starts_at));
 assert.equal((await req("/api/admin/appointments/"+testId,"DELETE",{},session)).status,200);
+const afterCancel=await (await req(weekPath)).json();
+assert.equal(afterCancel.rows.flatMap(r=>r.cells).find(c=>c.starts_at===testStart).status,"available");
+
 assert.equal((await req("/api/admin/booking","PUT",{enabled:true,contact:""},session)).status,400);
 assert.equal((await req("/api/admin/booking","PUT",{enabled:true,contact:"contact@example.invalid"},session)).status,200);
 assert.equal((await (await req("/api/booking/config")).json()).mode,"live");
@@ -149,4 +166,4 @@ assert.equal((await req("/api/auth/logout","POST",{},session)).status,200);
 assert.equal((await req("/api/admin/dashboard","GET",undefined,session)).status,401);
 for(let i=0;i<8;i++)assert.equal((await req("/api/auth/login","POST",{username:"Teya",password:"wrong"},"","192.0.2.2")).status,401);
 assert.equal((await req("/api/auth/login","POST",{username:"Teya",password:env.ADMIN_PASSWORD},"","192.0.2.2")).status,429);
-console.log("Pruebas superadas: autenticación, citas, bloqueos, OAuth simulado, creación/modificación/cancelación de evento sin duplicados.");
+console.log("Pruebas superadas: autenticación, citas, bloqueos, OAuth simulado, creación/modificación/cancelación de evento sin duplicados y calendario semanal.");
