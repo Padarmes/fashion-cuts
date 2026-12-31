@@ -74,7 +74,7 @@ async function refreshAppointments(){
     const card=el("article",undefined,{className:"appointment"});
     const headline=el("div",undefined,{className:"owner-heading"});
     headline.append(el("strong",a.is_test?"Prueba · "+a.customer_name:a.customer_name),el("span",states[a.status]||a.status,{className:"appointment-badge "+a.status}));
-    card.append(headline,el("p",a.service_name+" · "+dateLabel(a.starts_at)+" – "+new Date(a.ends_at*1000).toLocaleTimeString("es-CO",{timeZone:"America/Bogota",hour:"numeric",minute:"2-digit"})),el("p",a.customer_email+(a.customer_phone?" · "+a.customer_phone:"")));
+    card.append(headline,el("p",a.service_name+" · "+a.duration_minutes+" min · "+dateLabel(a.starts_at)+" – "+new Date(a.ends_at*1000).toLocaleTimeString("es-CO",{timeZone:"America/Bogota",hour:"numeric",minute:"2-digit"})),el("p",a.customer_email+(a.customer_phone?" · "+a.customer_phone:"")));
     if(a.status==="confirmed"){
       const controls=el("div",undefined,{className:"owner-actions"});
       const edit=el("button","Editar / reprogramar",{className:"button secondary",type:"button"});
@@ -96,22 +96,35 @@ async function openAppointment(a=null){
   editingAppointment=a;
   const select=$("a-service");select.replaceChildren(new Option("Seleccionar servicio",""));
   for(const service of data.services.filter(s=>s.active&&s.duration_minutes||s.id===a?.service_id)){
-    select.add(new Option(service.name+" · "+(service.duration_minutes??a?.duration_minutes)+" min",service.id));
+    const option=new Option(service.name+" · "+(service.duration_minutes??a?.duration_minutes)+" min",service.id);
+    option.dataset.duration=service.duration_minutes??a?.duration_minutes??"";select.add(option);
   }
   if(a&&!Array.from(select.options).some(o=>o.value===a.service_id))select.add(new Option(a.service_name,a.service_id));
   select.value=a?.service_id||"";
   $("appointment-title").textContent=a?"Editar cita":"Nueva cita";
   $("a-start").value=a?localDateTime(a.starts_at):"";
+  $("a-duration").value=a?.duration_minutes??"";updateEndPreview();
   $("a-start").min=a?"":localDateTime(Math.floor(Date.now()/60000)*60);
   $("a-name").value=a?.customer_name||"";$("a-email").value=a?.customer_email||"";$("a-phone").value=a?.customer_phone||"";
   $("appointment-form-message").textContent=select.options.length===1?"Configura primero la duración de un servicio.":"";
   $("appointment-dialog").showModal();
 }
+function updateEndPreview(){
+  const start=utcSeconds($("a-start").value),duration=Number($("a-duration").value);
+  $("a-end-preview").textContent=Number.isFinite(start)&&Number.isInteger(duration)&&duration>=5&&duration<=720?"Termina: "+dateLabel(start+duration*60):"";
+}
+$("a-service").addEventListener("change",()=>{
+  const select=$("a-service");
+  $("a-duration").value=select.value===editingAppointment?.service_id?editingAppointment.duration_minutes:select.selectedOptions[0]?.dataset.duration||"";
+  updateEndPreview();
+});
+$("a-start").addEventListener("input",updateEndPreview);
+$("a-duration").addEventListener("input",updateEndPreview);
 $("new-appointment").addEventListener("click",()=>openAppointment().catch(e=>$("appointment-info").textContent=e.message));
 $("appointment-form").addEventListener("submit",async event=>{
   event.preventDefault();const button=event.submitter,message=$("appointment-form-message");button.disabled=true;message.textContent="Guardando…";
   try{
-    const body={service_id:$("a-service").value,starts_at:utcSeconds($("a-start").value),customer_name:$("a-name").value,customer_email:$("a-email").value,customer_phone:$("a-phone").value};
+    const body={service_id:$("a-service").value,starts_at:utcSeconds($("a-start").value),duration_minutes:Number($("a-duration").value),customer_name:$("a-name").value,customer_email:$("a-email").value,customer_phone:$("a-phone").value};
     if(!Number.isFinite(body.starts_at))throw Error("Fecha inválida.");
     await api(editingAppointment?"/api/admin/appointments/"+editingAppointment.id:"/api/admin/appointments",editingAppointment?"PUT":"POST",body);
     $("appointment-dialog").close();await refreshAppointments();$("appointment-info").textContent="Cita guardada. Comprueba el estado de Google Calendar.";

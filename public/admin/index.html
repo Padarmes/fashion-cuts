@@ -15,7 +15,7 @@
 <h2 id="appointment-title">Nueva cita</h2><form id="appointment-form">
 <label for="a-service">Servicio</label><select id="a-service" required></select>
 <label for="a-start">Fecha y hora (Colombia)</label><input type="datetime-local" id="a-start" required>
-<p class="caption">Las citas manuales pueden programarse fuera del horario habitual por acuerdo de la dueña. No pueden solaparse con otra cita ni un bloqueo.</p>
+<label for="a-duration">Duración de esta cita (minutos)</label><input id="a-duration" type="number" min="5" max="720" step="1" required><p id="a-end-preview" class="caption" aria-live="polite"></p><p class="caption">Puedes ajustar esta cita sin cambiar la duración habitual del servicio. Las citas manuales pueden programarse fuera del horario habitual por acuerdo de la dueña. No pueden solaparse con otra cita ni un bloqueo.</p>
 <label for="a-name">Nombre del cliente</label><input id="a-name" maxlength="100" required>
 <label for="a-email">Correo electrónico</label><input id="a-email" type="email" maxlength="254" required>
 <label for="a-phone">Teléfono (opcional)</label><input id="a-phone" type="tel" maxlength="32">

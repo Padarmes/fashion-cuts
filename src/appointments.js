@@ -4,6 +4,7 @@ const now=()=>Math.floor(Date.now()/1000);
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const error=(message,status=400)=>json({error:message},status);
 const validId=value=>typeof value==="string"&&/^[a-z0-9-]{1,64}$/.test(value);
+const validDuration=value=>Number.isInteger(value)&&value>=5&&value<=720;
 const validTimestamp=value=>Number.isSafeInteger(value)&&value>=now()-60&&value<=now()+366*DAY&&value%60===0;
 function checkedContact(data){
   const name=typeof data?.customer_name==="string"?data.customer_name.trim():"";
@@ -29,10 +30,12 @@ export async function createAppointment(db,data){
   const service=await db.prepare("SELECT id,name,duration_minutes,price_cop FROM services WHERE id=? AND active=1").bind(data.service_id).first();
   if(!service||!service.duration_minutes)return error("Configura la duración del servicio antes de agendar.");
   const id=crypto.randomUUID();
-  const end=data.starts_at+service.duration_minutes*60;
+  const duration=data.duration_minutes===undefined?service.duration_minutes:data.duration_minutes;
+  if(!validDuration(duration))return error("La duración debe ser de 5 a 720 minutos.");
+  const end=data.starts_at+duration*60;
   try{
     await db.prepare("INSERT INTO appointments(id,service_id,service_name,duration_minutes,price_cop,starts_at,ends_at,customer_name,customer_email,customer_phone,source) VALUES(?,?,?,?,?,?,?,?,?,?, 'owner')")
-      .bind(id,service.id,service.name,service.duration_minutes,service.price_cop,data.starts_at,end,contact.name,contact.email,contact.phone).run();
+      .bind(id,service.id,service.name,duration,service.price_cop,data.starts_at,end,contact.name,contact.email,contact.phone).run();
     return json({ok:true,id},201);
   }catch(e){return conflict(e);}
 }
@@ -48,9 +51,11 @@ export async function updateAppointment(db,id,data){
     service=await db.prepare("SELECT id,name,duration_minutes,price_cop FROM services WHERE id=? AND active=1").bind(data.service_id).first();
     if(!service||!service.duration_minutes)return error("El nuevo servicio no tiene duración configurada.");
   }
+  const duration=data.duration_minutes===undefined?service.duration_minutes:data.duration_minutes;
+  if(!validDuration(duration))return error("La duración debe ser de 5 a 720 minutos.");
   try{
     const result=await db.prepare("UPDATE appointments SET service_id=?,service_name=?,duration_minutes=?,price_cop=?,starts_at=?,ends_at=?,customer_name=?,customer_email=?,customer_phone=?,updated_at=unixepoch() WHERE id=? AND status='confirmed'")
-      .bind(service.id,service.name,service.duration_minutes,service.price_cop,data.starts_at,data.starts_at+service.duration_minutes*60,contact.name,contact.email,contact.phone,id).run();
+      .bind(service.id,service.name,duration,service.price_cop,data.starts_at,data.starts_at+duration*60,contact.name,contact.email,contact.phone,id).run();
     return result.meta?.changes===1?json({ok:true}):error("La cita cambió. Actualiza la agenda.",409);
   }catch(e){return conflict(e);}
 }

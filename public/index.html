@@ -62,40 +62,35 @@
       </div>
     </section>
     <section class="wrap booking-section" id="agenda">
-      <div class="booking-copy"><p class="eyebrow">RESERVAS</p><h2>Haz tiempo para ti.</h2><p>Selecciona el servicio que deseas. Consulta los horarios de atención y elige un espacio para tu próximo servicio.</p><button type="button" class="button" data-book>Elegir servicio</button></div>
-      <div class="booking-note"><span class="status-dot"></span><h3 id="booking-state">Agenda en preparación</h3><p id="booking-state-detail">Consulta los horarios en el calendario semanal.</p><ol><li>Seleccionar el servicio</li><li>Elegir fecha y hora disponibles</li><li>Recibir confirmación por correo</li></ol></div>
+      <div class="agenda-heading"><div><p class="eyebrow">RESERVAS</p><h2>Agenda tu cita.</h2></div><p id="booking-state-detail" role="status">Selecciona un servicio y una hora en el calendario.</p></div>
       <div class="weekly-calendar" aria-labelledby="calendar-title">
-        <div class="calendar-heading"><div><h3 id="calendar-title">Calendario de disponibilidad</h3><p>Hora de Colombia · intervalos de 15 minutos</p></div><label for="calendar-service">Servicio<select id="calendar-service"><option value="">Todos los horarios</option></select></label></div>
+        <div class="calendar-heading"><div><h3 id="calendar-title">Horarios disponibles</h3><p>Hora de Colombia · intervalos de 15 minutos</p></div><label for="calendar-service">Servicio<select id="calendar-service"><option value="">Selecciona un servicio</option></select></label></div>
         <div class="calendar-toolbar"><button type="button" id="week-prev" aria-label="Semana anterior">‹</button><strong id="week-label"></strong><button type="button" id="week-next" aria-label="Semana siguiente">›</button><button type="button" id="week-refresh" class="calendar-refresh">Actualizar</button></div>
         <div class="calendar-legend"><span><i class="available"></i> Libre</span><span><i class="busy"></i> Ocupado / bloqueado</span><span><i class="closed"></i> No disponible</span><span><i class="unfit"></i> No cabe el servicio</span></div>
         <p class="calendar-status" id="calendar-status" role="status" aria-live="polite">Consultando horarios…</p>
         <div class="calendar-scroll" tabindex="0" aria-label="Calendario semanal, desliza para ver todos los días"><table id="calendar-table" aria-label="Disponibilidad semanal"><thead></thead><tbody></tbody></table></div>
+        <div class="booking-selection" id="booking-selection" hidden>
+          <div class="selection-header"><div><h3>Tu cita</h3><p id="selected-summary"></p></div><button type="button" id="clear-selection" class="text-link">Cambiar horario</button></div>
+          <form id="public-booking-form" hidden>
+            <div id="booking-contact" hidden>
+              <div class="contact-fields">
+                <label for="booking-name">Nombre<input id="booking-name" autocomplete="name" maxlength="100"></label>
+                <label for="booking-email">Correo electrónico<input id="booking-email" type="email" autocomplete="email" maxlength="254"></label>
+                <label for="booking-phone">Teléfono (opcional)<input id="booking-phone" type="tel" autocomplete="tel" maxlength="32"></label>
+              </div>
+              <label class="privacy-consent"><input type="checkbox" id="booking-consent"> Autorizo a Fashion Cuts a usar mis datos para gestionar mi cita y enviar la invitación por Google Calendar.</label>
+              <p class="privacy-detail" id="privacy-contact"></p>
+            </div>
+            <button class="button" id="booking-submit" type="submit" disabled>Confirmar cita</button>
+          </form>
+        </div>
+        <p id="booking-message" class="booking-result" role="status" aria-live="polite"></p>
       </div>
     </section>
     <section class="location-section" id="ubicacion"><div class="wrap location-row"><div><p class="eyebrow">ENCUÉNTRANOS</p><h2>Fashion Cuts en Garzón</h2><p>Garzón, Huila, Colombia.</p></div><a class="button button-light" href="https://www.google.com/maps/search/?api=1&amp;query=Fashion+Cuts+Garz%C3%B3n+Huila" target="_blank" rel="noopener noreferrer">Buscar en Google Maps</a></div></section>
   </main>
   <footer class="wrap footer"><div><a class="wordmark" href="#inicio">Fashion<span>Cuts.</span></a><p>Peluquería y belleza · Garzón, Huila</p></div><a class="text-link" href="/iniciar/">Iniciar</a></footer>
-  <dialog id="booking-dialog" aria-labelledby="booking-title">
-    <form method="dialog"><button class="close" aria-label="Cerrar">×</button></form>
-    <p class="eyebrow">FASHION CUTS</p>
-    <h2 id="booking-title">Elige tu servicio</h2>
-    <form id="public-booking-form">
-      <label for="service-select">Servicio</label><select id="service-select" required><option value="">Selecciona un servicio</option></select>
-      <div class="booking-panel" id="booking-panel" hidden>
-        <label for="booking-date">Fecha</label><input type="date" id="booking-date" name="date" required>
-        <label for="booking-time">Hora en Colombia</label><select id="booking-time" required><option value="">Selecciona una hora</option></select>
-        <div id="booking-contact" hidden>
-          <label for="booking-name">Nombre</label><input id="booking-name" autocomplete="name" maxlength="100">
-          <label for="booking-email">Correo electrónico</label><input id="booking-email" type="email" autocomplete="email" maxlength="254">
-          <label for="booking-phone">Teléfono (opcional)</label><input id="booking-phone" type="tel" autocomplete="tel" maxlength="32">
-          <label class="privacy-consent"><input type="checkbox" id="booking-consent"> Autorizo a Fashion Cuts a usar mis datos para gestionar mi cita y enviar la invitación por Google Calendar.</label>
-          <p class="privacy-detail" id="privacy-contact"></p>
-        </div>
-        <button class="button" id="booking-submit" type="submit" disabled>Reservar</button>
-      </div>
-      <p class="notice" id="booking-message" role="status" aria-live="polite">Comprobando disponibilidad…</p>
-    </form>
-</dialog>
+
 
 </body>
 </html>

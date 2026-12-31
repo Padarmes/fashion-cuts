@@ -56,6 +56,7 @@ export async function book(env,data,owner,ip){
   }
   const service=await env.DB.prepare("SELECT id,name,duration_minutes,price_cop FROM services WHERE id=? AND active=1").bind(data.service_id).first();
   if(!service||!service.duration_minutes)return err("El servicio no tiene horarios disponibles.",409);
+  if(data.expected_duration_minutes!==undefined&&data.expected_duration_minutes!==service.duration_minutes)return err("La duración del servicio cambió. Actualiza el calendario y selecciona de nuevo.",409);
   const date=new Date((data.starts_at-18000)*1000);if(!Number.isFinite(date.getTime()))return err("Fecha inválida.");
   const slots=await availability(env.DB,new URLSearchParams({date:date.toISOString().slice(0,10),service:service.id}),test);
   const available=await slots.json();
