@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#20535d">
+  <meta name="description" content="Fashion Cuts, peluquería y belleza en Garzón, Huila. Cortes, cepillados, keratinas, tintes, maquillaje y depilación.">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Fashion Cuts | Peluquería y belleza en Garzón, Huila</title>
+  <link rel="stylesheet" href="assets/styles.css">
+  <script defer src="assets/app.js"></script>
+</head>
+<body>
+  <header class="header">
+    <div class="wrap nav-row">
+      <a class="wordmark" href="#inicio" aria-label="Fashion Cuts, inicio">Fashion<span>Cuts.</span><small>PELUQUERÍA & BELLEZA</small></a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="Abrir menú">Menú</button>
+      <nav id="main-nav" aria-label="Principal">
+        <a href="#servicios">Servicios</a>
+        <a href="#agenda">Agenda</a>
+        <a href="#ubicacion">Ubicación</a>
+        <button type="button" class="button button-small" data-book>Agendar cita</button>
+      </nav>
+    </div>
+  </header>
+  <main id="inicio">
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="line"></span> GARZÓN · HUILA</p>
+        <h1>Tu estilo,<br>tu esencia<span>.</span></h1>
+        <p class="intro">Un espacio dedicado al cuidado de tu cabello y tu belleza. Descubre los servicios de Fashion Cuts y encuentra el que se adapte a ti.</p>
+        <div class="actions">
+          <button type="button" class="button" data-book>Agendar cita</button>
+          <a class="text-link" href="#servicios">Explorar servicios</a>
+        </div>
+        <div class="status"><span class="status-dot"></span><span>Agenda en preparación</span></div>
+      </div>
+      <figure class="hero-image">
+        <img src="assets/salon-editorial.webp" width="1440" height="960" alt="Imagen ilustrativa de una atención de peluquería: una estilista corta cabello largo.">
+        <figcaption>Imagen ilustrativa</figcaption>
+      </figure>
+    </section>
+    <section class="service-section" id="servicios">
+      <div class="wrap">
+        <div class="section-head"><div><p class="eyebrow">CUIDADO PERSONAL</p><h2>Servicios</h2></div><p>Encuentra el servicio que necesitas.</p></div>
+        <div class="filters" role="group" aria-label="Filtrar servicios">
+          <button type="button" aria-pressed="true" data-filter="all">Todos</button>
+          <button type="button" aria-pressed="false" data-filter="cabello">Cabello</button>
+          <button type="button" aria-pressed="false" data-filter="belleza">Belleza</button>
+          <button type="button" aria-pressed="false" data-filter="depilacion">Depilación</button>
+        </div>
+        <div class="service-grid" id="service-grid">
+          <article class="service-card" data-category="cabello"><span class="category">Cabello</span><h3>Corte masculino</h3><p>Corte de cabello para hombres.</p><button type="button" data-service="Corte masculino">Consultar cita</button></article>
+          <article class="service-card" data-category="cabello"><span class="category">Cabello</span><h3>Corte femenino</h3><p>Corte de cabello para mujeres.</p><button type="button" data-service="Corte femenino">Consultar cita</button></article>
+          <article class="service-card" data-category="cabello"><span class="category">Cabello</span><h3>Cepillado</h3><p>Cuidado y acabado para el cabello.</p><button type="button" data-service="Cepillado">Consultar cita</button></article>
+          <article class="service-card" data-category="cabello"><span class="category">Cabello</span><h3>Keratina</h3><p>Servicio de keratina para el cabello.</p><button type="button" data-service="Keratina">Consultar cita</button></article>
+          <article class="service-card" data-category="cabello"><span class="category">Cabello</span><h3>Tintes</h3><p>Coloración del cabello.</p><button type="button" data-service="Tintes">Consultar cita</button></article>
+          <article class="service-card" data-category="belleza"><span class="category">Belleza</span><h3>Maquillaje</h3><p>Servicio de maquillaje.</p><button type="button" data-service="Maquillaje">Consultar cita</button></article>
+          <article class="service-card" data-category="depilacion"><span class="category">Depilación</span><h3>Cejas</h3><p>Depilación de cejas para mujeres.</p><button type="button" data-service="Depilación de cejas">Consultar cita</button></article>
+          <article class="service-card" data-category="depilacion"><span class="category">Depilación</span><h3>Cera facial y axilas</h3><p>Depilación con cera para mujeres.</p><button type="button" data-service="Depilación con cera">Consultar cita</button></article>
+        </div>
+      </div>
+    </section>
+    <section class="wrap booking-section" id="agenda">
+      <div class="booking-copy"><p class="eyebrow">RESERVAS</p><h2>Haz tiempo para ti.</h2><p>Selecciona el servicio que deseas. Pronto podrás consultar horarios disponibles y reservar directamente desde esta página.</p><button type="button" class="button" data-book>Elegir servicio</button></div>
+      <div class="booking-note"><span class="status-dot"></span><h3>Próximamente</h3><p>La agenda en línea se está preparando. Aún no se reciben reservas reales.</p><ol><li>Seleccionar el servicio</li><li>Elegir fecha y hora disponibles</li><li>Recibir confirmación por correo</li></ol></div>
+    </section>
+    <section class="location-section" id="ubicacion"><div class="wrap location-row"><div><p class="eyebrow">ENCUÉNTRANOS</p><h2>Fashion Cuts en Garzón</h2><p>Garzón, Huila, Colombia.</p></div><a class="button button-light" href="https://www.google.com/maps/search/?api=1&amp;query=Fashion+Cuts+Garz%C3%B3n+Huila" target="_blank" rel="noopener noreferrer">Buscar en Google Maps</a></div></section>
+  </main>
+  <footer class="wrap footer"><div><a class="wordmark" href="#inicio">Fashion<span>Cuts.</span></a><p>Peluquería y belleza · Garzón, Huila</p></div><button class="text-link" id="admin-access" type="button">Acceso de la dueña</button></footer>
+  <dialog id="booking-dialog" aria-labelledby="booking-title">
+    <form method="dialog"><button class="close" aria-label="Cerrar">×</button></form>
+    <p class="eyebrow">FASHION CUTS</p>
+    <h2 id="booking-title">Elige tu servicio</h2>
+    <label for="service-select">Servicio</label>
+    <select id="service-select">
+      <option value="">Selecciona un servicio</option>
+      <option>Corte masculino</option><option>Corte femenino</option><option>Cepillado</option><option>Keratina</option><option>Tintes</option><option>Maquillaje</option><option>Depilación de cejas</option><option>Depilación con cera</option>
+    </select>
+    <p class="notice" id="booking-message" role="status">La agenda aún no está habilitada. No se solicitan datos personales ni se crean reservas en esta versión.</p>
+    <form method="dialog"><button class="button" value="close">Entendido</button></form>
+  </dialog>
+  <dialog id="admin-dialog" aria-labelledby="admin-title"><form method="dialog"><button class="close" aria-label="Cerrar">×</button></form><h2 id="admin-title">Panel administrativo</h2><p>El acceso privado se habilitará cuando configuremos la autenticación de la dueña.</p><form method="dialog"><button class="button">Cerrar</button></form></dialog>
+</body>
+</html>
