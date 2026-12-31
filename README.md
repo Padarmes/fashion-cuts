@@ -30,3 +30,10 @@ Cuando la cuenta de Cloudflare esté configurada, conectar el repositorio GitHub
 6. Pruebas, publicación e indexación.
 
 No subir contraseñas, tokens, datos de clientes ni archivos .dev.vars al repositorio. El repositorio puede ser privado. No contratar planes de pago sin autorización.
+
+## Acceso de la dueña
+El enlace público «Iniciar» abre el formulario de acceso. El usuario predeterminado es Teya; si se requiere otro usuario, configurar `ADMIN_USER` y, opcionalmente, `ADMIN_EMAIL` como variables del Worker. En Cloudflare > Settings > Variables and Secrets, crear **ADMIN_PASSWORD** como secreto, con una contraseña nueva y fuerte. Nunca guardarla en GitHub ni enviarla por chat. Sin ese secreto, el inicio de sesión permanece deshabilitado.
+
+Las sesiones tienen una duración máxima de ocho horas, utilizan cookies HttpOnly, Secure y SameSite, y se validan en D1. El panel permite cambiar el estado del establecimiento, horarios y servicios; muestra las próximas citas. La reserva en línea, la modificación de citas y la sincronización con Google Calendar permanecen pendientes.
+
+Aplicar migraciones pendientes con `npx wrangler d1 migrations apply DB --remote` antes de desplegar. El comando de despliegue de producción configurado en Cloudflare debe conservar ese paso. Pruebas locales: `python3 tests/test_schema.py` y `node tests/test_admin.mjs` (Node 22.13+).

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="es-CO"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mi salón · Fashion Cuts</title><link rel="stylesheet" href="/assets/styles.css"><link rel="stylesheet" href="/assets/admin.css"><script defer src="/assets/admin-ui.js"></script></head>
+<body class="owner-body"><header class="owner-header"><div class="wrap nav-row"><a href="/" class="wordmark">Fashion<span>Cuts.</span></a><button id="logout" class="button button-small">Cerrar sesión</button></div></header>
+<main class="wrap owner-main"><h1>Mi salón</h1><p id="dashboard-message" role="status" aria-live="polite">Cargando…</p>
+<div id="dashboard" hidden>
+<section class="owner-card"><h2>Estado del negocio</h2><form id="status-form"><label for="opening">Atención</label><select id="opening" name="opening"><option value="automatic">Automático según horario</option><option value="open">Abierto</option><option value="closed">Cerrado</option></select><button class="button" type="submit">Guardar estado</button><span class="form-message" id="status-message" role="status"></span></form></section>
+<section class="owner-card"><h2>Horarios de atención</h2><p>Agrega los intervalos de los días que atiendes. Los días sin intervalos se considerarán cerrados.</p><div id="hours"></div><div class="owner-actions"><button id="add-hour" class="button secondary" type="button">Agregar horario</button><button id="save-hours" class="button" type="button">Guardar horarios</button></div><p id="hours-message" class="form-message" role="status"></p></section>
+<section class="owner-card"><h2>Servicios</h2><p>Configura los precios y duraciones reales. Puedes ocultar cada servicio.</p><div id="services"></div></section>
+<section class="owner-card"><h2>Próximas citas</h2><p id="appointment-info">La agenda en línea aún no está habilitada.</p><div id="appointments"></div></section>
+</div></main></body></html>

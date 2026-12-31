@@ -1,50 +1,36 @@
-// Public API only. No booking writes or private information are exposed.
-function json(body, status = 200, headers = {}) {
-  return Response.json(body, {
-    status,
-    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers },
-  });
+import {adminApi,authorized,json,publicStatus} from "./admin.js";
+async function health(db){
+  const result=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('business_settings','services','weekly_hours','appointments','availability_blocks')").all();
+  const state=await db.prepare("SELECT id FROM business_settings WHERE id=1").first();
+  return result.results.length===5&&state?json({status:"ready",database:"connected"}):json({status:"initializing"},503);
 }
-
-async function health(db) {
-  // Query actual schema instead of treating a binding alone as proof of readiness.
-  const result = await db.prepare(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('business_settings','services','weekly_hours','appointments','availability_blocks')"
-  ).all();
-  const state = await db.prepare("SELECT id FROM business_settings WHERE id = 1").first();
-  const count = result.results.length;
-  return count === 5 && state
-    ? json({ status: "ready", database: "connected" })
-    : json({ status: "initializing" }, 503);
-}
-
-async function getServices(db) {
-  const result = await db.prepare(
-    "SELECT id, name, category, description, duration_minutes, price_cop FROM services WHERE active=1 ORDER BY display_order, name"
-  ).all();
-  return json({ services: result.results });
-}
-
 export default {
-  async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
-
-    if (pathname !== "/api/health" && pathname !== "/api/services") {
-      return json({ error: "Ruta no encontrada" }, 404);
-    }
-    if (request.method !== "GET") {
-      return json({ error: "Método no permitido" }, 405, { Allow: "GET" });
-    }
-    if (!env.DB) return json({ status: "initializing" }, 503);
-
-    try {
-      if (pathname === "/api/health") return await health(env.DB);
-      return await getServices(env.DB);
-    } catch (error) {
-      // Do not expose SQL errors, IDs, configuration or personal data publicly.
-      console.error("D1 read failed", error?.name || "Error");
-      return json({ status: "initializing" }, 503);
+  async fetch(request,env){
+    const url=new URL(request.url), path=url.pathname;
+    try{
+      if(path==="/admin"||path.startsWith("/admin/")){
+        if(!await authorized(request,env))return Response.redirect(new URL("/iniciar/",url).href,303);
+        const response=await env.ASSETS.fetch(request);
+        const result=new Response(response.body,response);
+        result.headers.set("Cache-Control","no-store");
+        result.headers.set("X-Robots-Tag","noindex, nofollow");
+        return result;
+      }
+      if(!path.startsWith("/api/"))return env.ASSETS.fetch(request);
+      if(path.startsWith("/api/auth/")||path.startsWith("/api/admin/"))return await adminApi(request,env,path);
+      if(request.method!=="GET")return json({error:"Método no permitido"},405,{Allow:"GET"});
+      if(!env.DB)return json({status:"initializing"},503);
+      if(path==="/api/health")return await health(env.DB);
+      if(path==="/api/status")return await publicStatus(env);
+      if(path==="/api/services"){
+        const data=await env.DB.prepare("SELECT id,name,category,description,duration_minutes,price_cop FROM services WHERE active=1 ORDER BY display_order,name").all();
+        return json({services:data.results});
+      }
+      return json({error:"Ruta no encontrada"},404);
+    }catch(error){
+      if(error?.message==="invalid_body")return json({error:"Datos inválidos."},400);
+      console.error("Worker request failed",error?.name||"Error");
+      return json({error:"Servicio temporalmente no disponible."},503);
     }
   },
 };
