@@ -20,7 +20,7 @@ function conflict(e){
 }
 export async function appointmentList(db){
   const cutoff=now()-90*DAY;
-  const result=await db.prepare("SELECT id,service_id,service_name,duration_minutes,price_cop,starts_at,ends_at,customer_name,customer_email,customer_phone,status,source,calendar_event_id FROM appointments WHERE starts_at>=? ORDER BY starts_at ASC LIMIT 1000").bind(cutoff).all();
+  const result=await db.prepare("SELECT id,service_id,service_name,duration_minutes,price_cop,starts_at,ends_at,customer_name,customer_email,customer_phone,status,source,is_test,calendar_event_id FROM appointments WHERE starts_at>=? ORDER BY starts_at ASC LIMIT 1000").bind(cutoff).all();
   return json({appointments:result.results});
 }
 export async function createAppointment(db,data){

@@ -54,7 +54,7 @@ $("save-hours").addEventListener("click",()=>action($("save-hours"),$("hours-mes
     const data=await api("/api/admin/dashboard");
     $("opening").value=data.settings.opening_override;
     data.hours.forEach(hourRow);data.services.forEach(serviceForm);
-    await Promise.all([refreshAppointments(),refreshBlocks(),refreshCalendar()]);
+    await Promise.all([refreshAppointments(),refreshBlocks(),refreshCalendar(),refreshBookingSettings()]);
     $("dashboard-message").textContent="";$("dashboard").hidden=false;
   }catch(e){$("dashboard-message").textContent=e.message;}
 })();
@@ -73,7 +73,7 @@ async function refreshAppointments(){
   for(const a of result.appointments){
     const card=el("article",undefined,{className:"appointment"});
     const headline=el("div",undefined,{className:"owner-heading"});
-    headline.append(el("strong",a.customer_name),el("span",states[a.status]||a.status,{className:"appointment-badge "+a.status}));
+    headline.append(el("strong",a.is_test?"Prueba · "+a.customer_name:a.customer_name),el("span",states[a.status]||a.status,{className:"appointment-badge "+a.status}));
     card.append(headline,el("p",a.service_name+" · "+dateLabel(a.starts_at)+" – "+new Date(a.ends_at*1000).toLocaleTimeString("es-CO",{timeZone:"America/Bogota",hour:"numeric",minute:"2-digit"})),el("p",a.customer_email+(a.customer_phone?" · "+a.customer_phone:"")));
     if(a.status==="confirmed"){
       const controls=el("div",undefined,{className:"owner-actions"});
@@ -170,3 +170,12 @@ if(calendarResult){
   history.replaceState(null,"",location.pathname);
   setTimeout(()=>{const info=$("calendar-info");if(info)info.textContent=messages[calendarResult]||"Revisa la conexión.";},1000);
 }
+ 
+async function refreshBookingSettings(){
+  const data=await api("/api/admin/booking");
+  $("booking-contact-email").value=data.contact||"";
+  $("booking-enabled").checked=data.enabled;
+}
+$("booking-settings").addEventListener("submit",event=>{
+  event.preventDefault();action(event.submitter,$("booking-settings-message"),()=>api("/api/admin/booking","PUT",{contact:$("booking-contact-email").value,enabled:$("booking-enabled").checked}));
+});

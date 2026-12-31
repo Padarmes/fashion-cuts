@@ -1,3 +1,4 @@
+import {bookingSettings,saveBookingSettings} from "./booking.js";
 import {calendarStatus,oauthStart,importFuture,syncPending} from "./calendar.js";
 import {appointmentList,createAppointment,updateAppointment,cancelAppointment,listBlocks,createBlock,deleteBlock,availability} from "./appointments.js";
 // Authentication and owner-only settings. Never expose credentials or private rows.
@@ -18,7 +19,7 @@ function getToken(request){
   const token=pair?.slice(COOKIE.length+1)||"";
   return /^[a-f0-9]{64}$/.test(token)?token:null;
 }
-async function body(request){
+export async function body(request){
   if(!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))throw new Error("invalid_body");
   const declared=Number(request.headers.get("Content-Length")||0);
   if(declared>16000)throw new Error("invalid_body");
@@ -142,6 +143,8 @@ export async function adminApi(request,env,path){
   if(path==="/api/auth/login"&&request.method==="POST")return login(request,env);
   if(path==="/api/auth/logout"&&request.method==="POST")return logout(request,env);
   if(!await authorized(request,env))return err("Inicia sesión.",401);
+  if(path==="/api/admin/booking"&&request.method==="GET")return bookingSettings(env);
+  if(path==="/api/admin/booking"&&request.method==="PUT")return saveBookingSettings(env,await body(request));
   if(path==="/api/admin/calendar"&&request.method==="GET")return calendarStatus(env);
   if(path==="/api/admin/calendar/connect"&&request.method==="POST")return oauthStart(request,env,await ownerSessionHash(request,env));
   if(path==="/api/admin/calendar/import"&&request.method==="POST")return importFuture(env);

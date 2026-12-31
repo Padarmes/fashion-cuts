@@ -5,7 +5,7 @@ import worker from "../src/worker.js";
 
 const db=new DatabaseSync(":memory:");
 db.exec("PRAGMA foreign_keys=ON");
-for(const file of ["0001_initial.sql","0002_admin_auth.sql","0003_google_calendar.sql"])db.exec(readFileSync(new URL("../migrations/"+file,import.meta.url),"utf8"));
+for(const file of ["0001_initial.sql","0002_admin_auth.sql","0003_google_calendar.sql","0004_public_booking.sql"])db.exec(readFileSync(new URL("../migrations/"+file,import.meta.url),"utf8"));
 function wrap(sql,args=[]){
   return {
     bind(...values){return wrap(sql,values);},
@@ -118,6 +118,32 @@ try{
   await req("/api/admin/calendar/sync","POST",{},session);assert.equal(googleMutations.join(","),"POST,PATCH");
   await req("/api/admin/appointments/"+freshId,"DELETE",{},session);
   await req("/api/admin/calendar/sync","POST",{},session);assert.equal(googleMutations.join(","),"POST,PATCH,DELETE");assert.equal(remoteEvents.size,0);
+
+// Public form preview: the logged-in owner can book a real test row but never queue an invitation.
+const config=await (await req("/api/booking/config","GET",undefined,session)).json();assert.equal(config.mode,"test");
+assert.equal((await (await req("/api/booking/config")).json()).mode,"closed");
+const freshSlots=await (await req("/api/availability?service=corte-masculino&date="+futureDate,"GET",undefined,session)).json();
+const testId=crypto.randomUUID(),testStart=freshSlots.slots[0].starts_at;
+const testBody={mode:"test",request_id:testId,service_id:"corte-masculino",starts_at:testStart};
+assert.equal((await req("/api/booking","POST",testBody)).status,403);
+const preview=await req("/api/booking","POST",testBody,session);
+assert.equal(preview.status,201);assert.equal((await preview.json()).invitation,"not_sent");
+assert.equal(db.prepare("SELECT is_test FROM appointments WHERE id=?").get(testId).is_test,1);
+assert.equal(db.prepare("SELECT count(*) n FROM calendar_sync_jobs WHERE appointment_id=?").get(testId).n,0);
+assert.equal((await req("/api/booking","POST",testBody,session)).status,200);
+assert.equal((await req("/api/booking","POST",{...testBody,request_id:crypto.randomUUID()},session)).status,409);
+assert.equal((await req("/api/admin/appointments/"+testId,"DELETE",{},session)).status,200);
+assert.equal((await req("/api/admin/booking","PUT",{enabled:true,contact:""},session)).status,400);
+assert.equal((await req("/api/admin/booking","PUT",{enabled:true,contact:"contact@example.invalid"},session)).status,200);
+assert.equal((await (await req("/api/booking/config")).json()).mode,"live");
+const liveBody={mode:"live",request_id:crypto.randomUUID(),service_id:"corte-masculino",starts_at:testStart,customer_name:"Prueba",customer_email:"example@example.invalid",accepted:true};
+assert.equal((await req("/api/booking","POST",{...liveBody,accepted:false})).status,400);
+const live=await req("/api/booking","POST",liveBody);assert.equal(live.status,201);assert.equal((await live.json()).invitation,"pending");
+assert.equal(db.prepare("SELECT count(*) n FROM calendar_sync_jobs WHERE appointment_id=?").get(liveBody.request_id).n,1);
+assert.equal((await req("/api/booking","POST",{...liveBody,request_id:crypto.randomUUID()})).status,409);
+assert.equal((await req("/api/admin/booking","PUT",{enabled:false,contact:"contact@example.invalid"},session)).status,200);
+assert.equal((await req("/api/booking","POST",{...liveBody,request_id:crypto.randomUUID()})).status,409);
+
 }finally{globalThis.fetch=originalFetch;}
 assert.equal((await req("/api/auth/logout","POST",{},session)).status,200);
 assert.equal((await req("/api/admin/dashboard","GET",undefined,session)).status,401);

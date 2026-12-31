@@ -49,3 +49,8 @@ Desde el panel privado se pueden registrar citas manuales, cambiar la fecha y lo
 5. Probar una cita con una dirección de correo propia autorizada. El calendario se sincroniza cada cinco minutos o al pulsar «Sincronizar pendientes». La cola conserva reintentos; se utilizan identificadores deterministas para evitar eventos duplicados. Las citas ya existentes solo se importan cuando la dueña lo solicita explícitamente. No se garantiza la aceptación automática de invitaciones por parte del cliente.
 
 Las pruebas de OAuth y eventos son simuladas; no confirman la conexión real ni el envío de emails. La reserva pública sigue deshabilitada.
+
+## Reservas desde la web
+- Inicia sesión como Teya, configura al menos un servicio con duración y un intervalo semanal, y usa «Probar como cliente». Se puede elegir servicio, fecha y hora; la prueba se guarda en la agenda privada con el indicador `is_test=1` y datos ficticios. Cancélala para liberar la franja. Nunca entra a la cola de Google Calendar.
+- Para recibir reservas reales, conecta y prueba Google Calendar, configura un correo real de contacto para datos y activa «Abrir reservas reales a clientes» en el panel. Mantén cerrada la agenda hasta revisar los avisos de tratamiento de datos y la autorización real de Google. El formulario solicita nombre, correo, teléfono opcional y consentimiento. El correo de invitación queda pendiente de la cola de Google; el registro no equivale a que el correo se haya entregado.
+- El servidor valida el estado de la agenda, la duración, el horario semanal y los bloqueos en el mismo registro de la cita mediante reglas D1; el identificador de solicitud evita duplicados si se repite un envío.

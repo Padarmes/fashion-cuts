@@ -81,7 +81,7 @@ export async function oauthCallback(request,env,sessionHash){
 export async function importFuture(env){
   const c=await connection(env.DB);
   if(!configured(env)||!c?.connected)return reply({error:"Conecta Google Calendar antes de sincronizar."},409);
-  const result=await env.DB.prepare("INSERT INTO calendar_sync_jobs(appointment_id) SELECT id FROM appointments WHERE status='confirmed' AND starts_at>? ON CONFLICT(appointment_id) DO NOTHING").bind(now()).run();
+  const result=await env.DB.prepare("INSERT INTO calendar_sync_jobs(appointment_id) SELECT id FROM appointments WHERE status='confirmed' AND is_test=0 AND starts_at>? ON CONFLICT(appointment_id) DO NOTHING").bind(now()).run();
   return reply({queued:result.meta?.changes||0});
 }
 async function getAccess(env,c){

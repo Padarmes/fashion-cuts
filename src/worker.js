@@ -1,6 +1,7 @@
+import {bookingConfig,book} from "./booking.js";
 import {oauthCallback,syncPending} from "./calendar.js";
 import {availability} from "./appointments.js";
-import {adminApi,authorized,json,publicStatus,ownerSessionHash} from "./admin.js";
+import {adminApi,authorized,json,publicStatus,ownerSessionHash,body} from "./admin.js";
 async function health(db){
   const result=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('business_settings','services','weekly_hours','appointments','availability_blocks')").all();
   const state=await db.prepare("SELECT id FROM business_settings WHERE id=1").first();
@@ -22,10 +23,15 @@ export default {
       if(!path.startsWith("/api/"))return env.ASSETS.fetch(request);
       if(path==="/api/google/callback"&&request.method==="GET")return await oauthCallback(request,env,await ownerSessionHash(request,env));
       if(path.startsWith("/api/auth/")||path.startsWith("/api/admin/"))return await adminApi(request,env,path);
+      if(path==="/api/booking"&&request.method==="POST"){
+        if(request.headers.get("Origin")!==url.origin)return json({error:"Solicitud no permitida."},403);
+        return await book(env,await body(request),await authorized(request,env),request.headers.get("CF-Connecting-IP")||"unknown");
+      }
       if(request.method!=="GET")return json({error:"Método no permitido"},405,{Allow:"GET"});
       if(!env.DB)return json({status:"initializing"},503);
       if(path==="/api/health")return await health(env.DB);
-      if(path==="/api/availability")return await availability(env.DB,url.searchParams);
+      if(path==="/api/booking/config")return await bookingConfig(env,await authorized(request,env));
+      if(path==="/api/availability")return await availability(env.DB,url.searchParams,await authorized(request,env));
       if(path==="/api/status")return await publicStatus(env);
       if(path==="/api/services"){
         const data=await env.DB.prepare("SELECT id,name,category,description,duration_minutes,price_cop FROM services WHERE active=1 ORDER BY display_order,name").all();

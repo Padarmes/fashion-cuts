@@ -63,7 +63,7 @@
     </section>
     <section class="wrap booking-section" id="agenda">
       <div class="booking-copy"><p class="eyebrow">RESERVAS</p><h2>Haz tiempo para ti.</h2><p>Selecciona el servicio que deseas. Pronto podrás consultar horarios disponibles y reservar directamente desde esta página.</p><button type="button" class="button" data-book>Elegir servicio</button></div>
-      <div class="booking-note"><span class="status-dot"></span><h3>Próximamente</h3><p>La agenda en línea se está preparando. Aún no se reciben reservas reales.</p><ol><li>Seleccionar el servicio</li><li>Elegir fecha y hora disponibles</li><li>Recibir confirmación por correo</li></ol></div>
+      <div class="booking-note"><span class="status-dot"></span><h3 id="booking-state">Agenda en preparación</h3><p id="booking-state-detail">Consulta el servicio y los horarios cuando la agenda esté habilitada.</p><ol><li>Seleccionar el servicio</li><li>Elegir fecha y hora disponibles</li><li>Recibir confirmación por correo</li></ol></div>
     </section>
     <section class="location-section" id="ubicacion"><div class="wrap location-row"><div><p class="eyebrow">ENCUÉNTRANOS</p><h2>Fashion Cuts en Garzón</h2><p>Garzón, Huila, Colombia.</p></div><a class="button button-light" href="https://www.google.com/maps/search/?api=1&amp;query=Fashion+Cuts+Garz%C3%B3n+Huila" target="_blank" rel="noopener noreferrer">Buscar en Google Maps</a></div></section>
   </main>
@@ -72,14 +72,23 @@
     <form method="dialog"><button class="close" aria-label="Cerrar">×</button></form>
     <p class="eyebrow">FASHION CUTS</p>
     <h2 id="booking-title">Elige tu servicio</h2>
-    <label for="service-select">Servicio</label>
-    <select id="service-select">
-      <option value="">Selecciona un servicio</option>
-      <option>Corte masculino</option><option>Corte femenino</option><option>Cepillado</option><option>Keratina</option><option>Tintes</option><option>Maquillaje</option><option>Depilación de cejas</option><option>Depilación con cera</option>
-    </select>
-    <p class="notice" id="booking-message" role="status">La agenda aún no está habilitada. No se solicitan datos personales ni se crean reservas en esta versión.</p>
-    <form method="dialog"><button class="button" value="close">Entendido</button></form>
-  </dialog>
+    <form id="public-booking-form">
+      <label for="service-select">Servicio</label><select id="service-select" required><option value="">Selecciona un servicio</option></select>
+      <div class="booking-panel" id="booking-panel" hidden>
+        <label for="booking-date">Fecha</label><input type="date" id="booking-date" name="date" required>
+        <label for="booking-time">Hora en Colombia</label><select id="booking-time" required><option value="">Selecciona una hora</option></select>
+        <div id="booking-contact" hidden>
+          <label for="booking-name">Nombre</label><input id="booking-name" autocomplete="name" maxlength="100">
+          <label for="booking-email">Correo electrónico</label><input id="booking-email" type="email" autocomplete="email" maxlength="254">
+          <label for="booking-phone">Teléfono (opcional)</label><input id="booking-phone" type="tel" autocomplete="tel" maxlength="32">
+          <label class="privacy-consent"><input type="checkbox" id="booking-consent"> Autorizo a Fashion Cuts a usar mis datos para gestionar mi cita y enviar la invitación por Google Calendar.</label>
+          <p class="privacy-detail" id="privacy-contact"></p>
+        </div>
+        <button class="button" id="booking-submit" type="submit" disabled>Reservar</button>
+      </div>
+      <p class="notice" id="booking-message" role="status" aria-live="polite">Comprobando disponibilidad…</p>
+    </form>
+</dialog>
 
 </body>
 </html>
