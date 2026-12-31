@@ -1,3 +1,4 @@
+import {calendarStatus,oauthStart,importFuture,syncPending} from "./calendar.js";
 import {appointmentList,createAppointment,updateAppointment,cancelAppointment,listBlocks,createBlock,deleteBlock,availability} from "./appointments.js";
 // Authentication and owner-only settings. Never expose credentials or private rows.
 const SESSION_SECONDS=8*60*60, LOGIN_WINDOW=15*60, LOGIN_MAX=8;
@@ -11,7 +12,7 @@ export function json(body,status=200,headers={}){
 }
 const err=(message,status=400)=>json({error:message},status);
 function sameOrigin(request){return request.headers.get("Origin")===new URL(request.url).origin;}
-function cookie(token,maxAge){return COOKIE+"="+token+"; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age="+maxAge;}
+function cookie(token,maxAge){return COOKIE+"="+token+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+maxAge;}
 function getToken(request){
   const pair=(request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(COOKIE+"="));
   const token=pair?.slice(COOKIE.length+1)||"";
@@ -40,6 +41,10 @@ export async function authorized(request,env){
   const token=getToken(request);if(!token)return false;
   const session=await env.DB.prepare("SELECT token_hash FROM owner_sessions WHERE token_hash=? AND expires_at>?").bind(await digest(token),now()).first();
   return !!session;
+}
+export async function ownerSessionHash(request,env){
+  if(!await authorized(request,env))return null;
+  return digest(getToken(request));
 }
 async function login(request,env){
   if(!env.ADMIN_PASSWORD)return err("El acceso todavía no está configurado.",503);
@@ -137,6 +142,10 @@ export async function adminApi(request,env,path){
   if(path==="/api/auth/login"&&request.method==="POST")return login(request,env);
   if(path==="/api/auth/logout"&&request.method==="POST")return logout(request,env);
   if(!await authorized(request,env))return err("Inicia sesión.",401);
+  if(path==="/api/admin/calendar"&&request.method==="GET")return calendarStatus(env);
+  if(path==="/api/admin/calendar/connect"&&request.method==="POST")return oauthStart(request,env,await ownerSessionHash(request,env));
+  if(path==="/api/admin/calendar/import"&&request.method==="POST")return importFuture(env);
+  if(path==="/api/admin/calendar/sync"&&request.method==="POST"){try{return json(await syncPending(env));}catch{return err("No fue posible sincronizar. Verifica la conexión con Google.",503);}}
   if(path==="/api/admin/dashboard"&&request.method==="GET")return dashboard(env);
   if(path==="/api/admin/status"&&request.method==="PUT")return saveStatus(request,env);
   if(path==="/api/admin/hours"&&request.method==="PUT")return saveHours(request,env);

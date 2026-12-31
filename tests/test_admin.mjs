@@ -5,7 +5,7 @@ import worker from "../src/worker.js";
 
 const db=new DatabaseSync(":memory:");
 db.exec("PRAGMA foreign_keys=ON");
-for(const file of ["0001_initial.sql","0002_admin_auth.sql"])db.exec(readFileSync(new URL("../migrations/"+file,import.meta.url),"utf8"));
+for(const file of ["0001_initial.sql","0002_admin_auth.sql","0003_google_calendar.sql"])db.exec(readFileSync(new URL("../migrations/"+file,import.meta.url),"utf8"));
 function wrap(sql,args=[]){
   return {
     bind(...values){return wrap(sql,values);},
@@ -35,7 +35,7 @@ assert.equal((await req("/admin/")).status,303);
 assert.equal((await req("/api/auth/login","POST",{username:"Teya",password:"wrong"})).status,401);
 const log=await req("/api/auth/login","POST",{username:"teya",password:env.ADMIN_PASSWORD});
 assert.equal(log.status,200);
-const full=log.headers.get("set-cookie");assert.match(full,/HttpOnly/);assert.match(full,/Secure/);assert.match(full,/SameSite=Strict/);
+const full=log.headers.get("set-cookie");assert.match(full,/HttpOnly/);assert.match(full,/Secure/);assert.match(full,/SameSite=Lax/);
 const session=full.split(";")[0];
 assert.equal((await req("/admin/","GET",undefined,session)).status,200);
 assert.equal((await req("/api/admin/dashboard","GET",undefined,session)).status,200);
@@ -77,8 +77,50 @@ const ownerSlots=await (await req("/api/admin/availability?service=corte-masculi
 assert.ok(ownerSlots.slots.length>0);
 assert.ok(ownerSlots.slots.every(s=>!(s.starts_at<start+5400&&s.ends_at>start+3600)));
 
+// Google OAuth and calendar synchronization: use a mock provider; no actual emails.
+env.GOOGLE_CLIENT_ID="test-client";env.GOOGLE_CLIENT_SECRET="test-secret";
+env.CALENDAR_TOKEN_KEY="test-encryption-key-not-for-production-000";
+env.GOOGLE_REDIRECT_URI=origin+"/api/google/callback";
+const remoteEvents=new Map(),googleMutations=[];
+const originalFetch=globalThis.fetch;
+globalThis.fetch=async (url,opts={})=>{
+  const u=new URL(url),method=opts.method||"GET";
+  if(u.hostname==="oauth2.googleapis.com")return Response.json({access_token:"mock-access",refresh_token:"mock-refresh",scope:"https://www.googleapis.com/auth/calendar.app.created"});
+  assert.equal(u.hostname,"www.googleapis.com");
+  if(u.pathname==="/calendar/v3/calendars"&&method==="POST")return Response.json({id:"calendar@test.invalid"});
+  const match=u.pathname.match(/\/events(?:\/([a-f0-9]+))?$/);
+  assert.ok(match);
+  const id=match[1];
+  if(method==="GET")return remoteEvents.has(id)?Response.json(remoteEvents.get(id)):new Response(null,{status:404});
+  assert.equal(u.searchParams.get("sendUpdates"),"all");googleMutations.push(method);
+  if(method==="POST"){const data=JSON.parse(opts.body);remoteEvents.set(data.id,data);return Response.json(data);}
+  if(method==="PATCH"){const data=JSON.parse(opts.body);remoteEvents.set(id,{...remoteEvents.get(id),...data});return Response.json(data);}
+  if(method==="DELETE"){remoteEvents.delete(id);return new Response(null,{status:204});}
+  throw Error("Unexpected Google request");
+};
+try{
+  const connect=await req("/api/admin/calendar/connect","POST",{},session);
+  assert.equal(connect.status,200);
+  const consent=new URL((await connect.json()).url);assert.equal(consent.hostname,"accounts.google.com");
+  const state=consent.searchParams.get("state");assert.ok(state);assert.equal(consent.searchParams.get("access_type"),"offline");
+  const callback=await req("/api/google/callback?state="+encodeURIComponent(state)+"&code=mock","GET",undefined,session);
+  assert.equal(callback.status,303);assert.match(callback.headers.get("Location"),/calendar=connected/);
+  assert.notEqual(db.prepare("SELECT refresh_cipher FROM google_calendar_connection").get().refresh_cipher,"mock-refresh");
+  const replay=await req("/api/google/callback?state="+encodeURIComponent(state)+"&code=mock","GET",undefined,session);
+  assert.match(replay.headers.get("Location"),/calendar=session/);
+  assert.equal(db.prepare("SELECT count(*) n FROM calendar_sync_jobs").get().n,0);
+  const fresh=await req("/api/admin/appointments","POST",{...contact,starts_at:start+10800},session);assert.equal(fresh.status,201);
+  const freshId=(await fresh.json()).id;
+  const sync=await req("/api/admin/calendar/sync","POST",{},session);assert.equal(sync.status,200);assert.equal((await sync.json()).processed,1);
+  assert.equal(remoteEvents.size,1);assert.equal(googleMutations.join(","),"POST");
+  await req("/api/admin/calendar/sync","POST",{},session);assert.equal(googleMutations.join(","),"POST");
+  await req("/api/admin/appointments/"+freshId,"PUT",{...contact,starts_at:start+14400},session);
+  await req("/api/admin/calendar/sync","POST",{},session);assert.equal(googleMutations.join(","),"POST,PATCH");
+  await req("/api/admin/appointments/"+freshId,"DELETE",{},session);
+  await req("/api/admin/calendar/sync","POST",{},session);assert.equal(googleMutations.join(","),"POST,PATCH,DELETE");assert.equal(remoteEvents.size,0);
+}finally{globalThis.fetch=originalFetch;}
 assert.equal((await req("/api/auth/logout","POST",{},session)).status,200);
 assert.equal((await req("/api/admin/dashboard","GET",undefined,session)).status,401);
 for(let i=0;i<8;i++)assert.equal((await req("/api/auth/login","POST",{username:"Teya",password:"wrong"},"","192.0.2.2")).status,401);
 assert.equal((await req("/api/auth/login","POST",{username:"Teya",password:env.ADMIN_PASSWORD},"","192.0.2.2")).status,429);
-console.log("Autenticación, autorización, cookie, CSRF, límite de intentos, edición y cierre de sesión: pruebas superadas.");
+console.log("Pruebas superadas: autenticación, citas, bloqueos, OAuth simulado, creación/modificación/cancelación de evento sin duplicados.");

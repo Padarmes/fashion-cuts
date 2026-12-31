@@ -1,11 +1,13 @@
+import {oauthCallback,syncPending} from "./calendar.js";
 import {availability} from "./appointments.js";
-import {adminApi,authorized,json,publicStatus} from "./admin.js";
+import {adminApi,authorized,json,publicStatus,ownerSessionHash} from "./admin.js";
 async function health(db){
   const result=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('business_settings','services','weekly_hours','appointments','availability_blocks')").all();
   const state=await db.prepare("SELECT id FROM business_settings WHERE id=1").first();
   return result.results.length===5&&state?json({status:"ready",database:"connected"}):json({status:"initializing"},503);
 }
 export default {
+  async scheduled(_event,env,ctx){ctx.waitUntil(syncPending(env).catch(()=>console.error("Calendar sync will retry")));},
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
     try{
@@ -18,6 +20,7 @@ export default {
         return result;
       }
       if(!path.startsWith("/api/"))return env.ASSETS.fetch(request);
+      if(path==="/api/google/callback"&&request.method==="GET")return await oauthCallback(request,env,await ownerSessionHash(request,env));
       if(path.startsWith("/api/auth/")||path.startsWith("/api/admin/"))return await adminApi(request,env,path);
       if(request.method!=="GET")return json({error:"Método no permitido"},405,{Allow:"GET"});
       if(!env.DB)return json({status:"initializing"},503);

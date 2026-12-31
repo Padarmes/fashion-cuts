@@ -18,5 +18,10 @@
       "database_id": "d81e277e-fc48-44e6-bfe2-fb9ff85eb1a5",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  }
 }

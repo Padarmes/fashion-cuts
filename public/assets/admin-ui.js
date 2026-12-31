@@ -54,7 +54,7 @@ $("save-hours").addEventListener("click",()=>action($("save-hours"),$("hours-mes
     const data=await api("/api/admin/dashboard");
     $("opening").value=data.settings.opening_override;
     data.hours.forEach(hourRow);data.services.forEach(serviceForm);
-    await Promise.all([refreshAppointments(),refreshBlocks()]);
+    await Promise.all([refreshAppointments(),refreshBlocks(),refreshCalendar()]);
     $("dashboard-message").textContent="";$("dashboard").hidden=false;
   }catch(e){$("dashboard-message").textContent=e.message;}
 })();
@@ -114,7 +114,7 @@ $("appointment-form").addEventListener("submit",async event=>{
     const body={service_id:$("a-service").value,starts_at:utcSeconds($("a-start").value),customer_name:$("a-name").value,customer_email:$("a-email").value,customer_phone:$("a-phone").value};
     if(!Number.isFinite(body.starts_at))throw Error("Fecha inválida.");
     await api(editingAppointment?"/api/admin/appointments/"+editingAppointment.id:"/api/admin/appointments",editingAppointment?"PUT":"POST",body);
-    $("appointment-dialog").close();await refreshAppointments();$("appointment-info").textContent="Cita guardada. No se ha enviado correo.";
+    $("appointment-dialog").close();await refreshAppointments();$("appointment-info").textContent="Cita guardada. Comprueba el estado de Google Calendar.";
   }catch(e){message.textContent=e.message;}finally{button.disabled=false;}
 });
 async function refreshBlocks(){
@@ -143,3 +143,30 @@ $("block-form").addEventListener("submit",async event=>{
     $("block-dialog").close();await refreshBlocks();$("block-message").textContent="Horario bloqueado.";
   }catch(e){message.textContent=e.message;}finally{button.disabled=false;}
 });
+
+async function refreshCalendar(){
+  const data=await api("/api/admin/calendar");
+  $("calendar-connect").disabled=!data.configured;
+  $("calendar-connect").textContent=data.connected?"Volver a autorizar":"Conectar Google Calendar";
+  $("calendar-import").hidden=!data.connected;$("calendar-sync").hidden=!data.connected;
+  $("calendar-info").textContent=!data.configured?"Configura las credenciales de Google en Cloudflare.":data.connected?"Conectado · "+data.pending+" cambios pendientes"+(data.errors?" · "+data.errors+" con reintento pendiente":""):"Aún no conectado.";
+}
+$("calendar-connect").addEventListener("click",async()=>{
+  const btn=$("calendar-connect");btn.disabled=true;
+  try{const data=await api("/api/admin/calendar/connect","POST",{});location.assign(data.url);}
+  catch(e){$("calendar-info").textContent=e.message;btn.disabled=false;}
+});
+$("calendar-import").addEventListener("click",async()=>{
+  if(!window.confirm("¿Sincronizar las citas confirmadas futuras que aún no se han encolado? Google enviará invitaciones a sus correos."))return;
+  try{const data=await api("/api/admin/calendar/import","POST",{});await refreshCalendar();$("calendar-info").textContent+=" · "+data.queued+" citas agregadas a la cola.";}catch(e){$("calendar-info").textContent=e.message;}
+});
+$("calendar-sync").addEventListener("click",async()=>{
+  const btn=$("calendar-sync");btn.disabled=true;
+  try{await api("/api/admin/calendar/sync","POST",{});await refreshCalendar();}catch(e){$("calendar-info").textContent=e.message;}finally{btn.disabled=false;}
+});
+const calendarResult=new URLSearchParams(location.search).get("calendar");
+if(calendarResult){
+  const messages={connected:"Google Calendar conectado.",cancelled:"Autorización cancelada.",session:"Vuelve a iniciar sesión y conectar Google.",authorization:"No se pudo autorizar Google. Revisa la configuración.",wrong_account:"Autoriza con la misma cuenta que creó el calendario."};
+  history.replaceState(null,"",location.pathname);
+  setTimeout(()=>{const info=$("calendar-info");if(info)info.textContent=messages[calendarResult]||"Revisa la conexión.";},1000);
+}
