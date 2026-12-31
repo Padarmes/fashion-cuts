@@ -34,6 +34,9 @@ No subir contraseñas, tokens, datos de clientes ni archivos .dev.vars al reposi
 ## Acceso de la dueña
 El enlace público «Iniciar» abre el formulario de acceso. El usuario predeterminado es Teya; si se requiere otro usuario, configurar `ADMIN_USER` y, opcionalmente, `ADMIN_EMAIL` como variables del Worker. En Cloudflare > Settings > Variables and Secrets, crear **ADMIN_PASSWORD** como secreto, con una contraseña nueva y fuerte. Nunca guardarla en GitHub ni enviarla por chat. Sin ese secreto, el inicio de sesión permanece deshabilitado.
 
-Las sesiones tienen una duración máxima de ocho horas, utilizan cookies HttpOnly, Secure y SameSite, y se validan en D1. El panel permite cambiar el estado del establecimiento, horarios y servicios; muestra las próximas citas. La reserva en línea, la modificación de citas y la sincronización con Google Calendar permanecen pendientes.
+Las sesiones tienen una duración máxima de ocho horas, utilizan cookies HttpOnly, Secure y SameSite, y se validan en D1. El panel permite cambiar el estado del establecimiento, horarios y servicios; muestra las próximas citas. La reserva en línea y la sincronización con Google Calendar permanecen pendientes.
 
 Aplicar migraciones pendientes con `npx wrangler d1 migrations apply DB --remote` antes de desplegar. El comando de despliegue de producción configurado en Cloudflare debe conservar ese paso. Pruebas locales: `python3 tests/test_schema.py` y `node tests/test_admin.mjs` (Node 22.13+).
+
+## Agenda de la propietaria
+Desde el panel privado se pueden registrar citas manuales, cambiar la fecha y los datos de citas confirmadas, cancelar y bloquear periodos. Los servicios deben tener duración configurada; el servidor conserva la duración y el precio de la cita original al cambiar solo la fecha. Los conflictos se rechazan en D1. Las citas manuales pueden quedar fuera del horario semanal por acuerdo expreso de la propietaria. Todavía no se envía correo ni se crea un evento de Google Calendar. La búsqueda de disponibilidad pública permanece cerrada hasta habilitar reservas; aún no se aceptan datos ni reservas públicas.

@@ -1,3 +1,4 @@
+import {appointmentList,createAppointment,updateAppointment,cancelAppointment,listBlocks,createBlock,deleteBlock,availability} from "./appointments.js";
 // Authentication and owner-only settings. Never expose credentials or private rows.
 const SESSION_SECONDS=8*60*60, LOGIN_WINDOW=15*60, LOGIN_MAX=8;
 const COOKIE="__Host-fashion_session";
@@ -139,6 +140,16 @@ export async function adminApi(request,env,path){
   if(path==="/api/admin/dashboard"&&request.method==="GET")return dashboard(env);
   if(path==="/api/admin/status"&&request.method==="PUT")return saveStatus(request,env);
   if(path==="/api/admin/hours"&&request.method==="PUT")return saveHours(request,env);
+  if(path==="/api/admin/appointments"&&request.method==="GET")return appointmentList(env.DB);
+  if(path==="/api/admin/appointments"&&request.method==="POST")return createAppointment(env.DB,await body(request));
+  const appointment=path.match(/^\/api\/admin\/appointments\/([a-f0-9-]{36})$/);
+  if(appointment&&request.method==="PUT")return updateAppointment(env.DB,appointment[1],await body(request));
+  if(appointment&&request.method==="DELETE")return cancelAppointment(env.DB,appointment[1]);
+  if(path==="/api/admin/blocks"&&request.method==="GET")return listBlocks(env.DB);
+  if(path==="/api/admin/blocks"&&request.method==="POST")return createBlock(env.DB,await body(request));
+  const block=path.match(/^\/api\/admin\/blocks\/([a-f0-9-]{36})$/);
+  if(block&&request.method==="DELETE")return deleteBlock(env.DB,block[1]);
+  if(path==="/api/admin/availability"&&request.method==="GET")return availability(env.DB,new URL(request.url).searchParams,true);
   const service=path.match(/^\/api\/admin\/services\/([a-z0-9-]+)$/);
   if(service&&request.method==="PUT")return saveService(request,env,service[1]);
   return err("Ruta no encontrada.",404);

@@ -47,6 +47,36 @@ assert.equal((await req("/api/admin/hours","PUT",{hours:[{weekday:1,start_minute
 assert.equal(db.prepare("SELECT count(*) as n FROM weekly_hours").get().n,1);
 assert.equal((await req("/api/admin/services/corte-masculino","PUT",{name:"Corte de hombre",description:"",price_cop:10000,duration_minutes:30,active:true},session)).status,200);
 const catalog=await (await req("/api/services")).json();assert.equal(catalog.services.find(x=>x.id==="corte-masculino").price_cop,10000);
+// Owner appointment scheduling, cancellation, blocks, and public privacy gate.
+const start=Math.ceil(Date.now()/60000)*60+2*86400;
+const contact={service_id:"corte-masculino",starts_at:start,customer_name:"Cliente de prueba",customer_email:"testing@example.invalid",customer_phone:""};
+assert.equal((await req("/api/admin/appointments","POST",contact)).status,401);
+const created=await req("/api/admin/appointments","POST",contact,session);
+assert.equal(created.status,201);
+const booking=(await created.json()).id;
+assert.equal((await req("/api/admin/appointments","POST",{...contact,starts_at:start+600},session)).status,409);
+assert.equal((await req("/api/admin/blocks","POST",{starts_at:start,ends_at:start+1800,reason:"Test"},session)).status,409);
+const move=await req("/api/admin/appointments/"+booking,"PUT",{...contact,starts_at:start+3600},session);
+assert.equal(move.status,200);
+const block=await req("/api/admin/blocks","POST",{starts_at:start,ends_at:start+1800,reason:"Test"},session);
+assert.equal(block.status,201);
+const blockId=(await block.json()).id;
+assert.equal((await req("/api/admin/appointments","POST",contact,session)).status,409);
+assert.equal((await req("/api/admin/blocks/"+blockId,"DELETE",{},session)).status,200);
+assert.equal((await req("/api/admin/appointments/"+booking,"DELETE",{},session)).status,200);
+assert.equal((await req("/api/admin/appointments","POST",{...contact,starts_at:start+3600},session)).status,201);
+const appointments=await (await req("/api/admin/appointments","GET",undefined,session)).json();
+assert.equal(appointments.appointments.length,2);
+assert.equal((await req("/api/admin/appointments")).status,401);
+const futureDate=new Date((start-5*3600)*1000).toISOString().slice(0,10);
+const publicSlots=await (await req("/api/availability?service=corte-masculino&date="+futureDate)).json();
+assert.equal(publicSlots.enabled,false);assert.equal(publicSlots.slots.length,0);
+const weekday=new Date(futureDate+"T00:00:00Z").getUTCDay()||7;
+await req("/api/admin/hours","PUT",{hours:[{weekday,start_minute:480,end_minute:720}]},session);
+const ownerSlots=await (await req("/api/admin/availability?service=corte-masculino&date="+futureDate,"GET",undefined,session)).json();
+assert.ok(ownerSlots.slots.length>0);
+assert.ok(ownerSlots.slots.every(s=>!(s.starts_at<start+5400&&s.ends_at>start+3600)));
+
 assert.equal((await req("/api/auth/logout","POST",{},session)).status,200);
 assert.equal((await req("/api/admin/dashboard","GET",undefined,session)).status,401);
 for(let i=0;i<8;i++)assert.equal((await req("/api/auth/login","POST",{username:"Teya",password:"wrong"},"","192.0.2.2")).status,401);

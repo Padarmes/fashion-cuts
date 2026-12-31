@@ -1,3 +1,4 @@
+import {availability} from "./appointments.js";
 import {adminApi,authorized,json,publicStatus} from "./admin.js";
 async function health(db){
   const result=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('business_settings','services','weekly_hours','appointments','availability_blocks')").all();
@@ -21,6 +22,7 @@ export default {
       if(request.method!=="GET")return json({error:"Método no permitido"},405,{Allow:"GET"});
       if(!env.DB)return json({status:"initializing"},503);
       if(path==="/api/health")return await health(env.DB);
+      if(path==="/api/availability")return await availability(env.DB,url.searchParams);
       if(path==="/api/status")return await publicStatus(env);
       if(path==="/api/services"){
         const data=await env.DB.prepare("SELECT id,name,category,description,duration_minutes,price_cop FROM services WHERE active=1 ORDER BY display_order,name").all();

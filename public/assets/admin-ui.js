@@ -54,9 +54,92 @@ $("save-hours").addEventListener("click",()=>action($("save-hours"),$("hours-mes
     const data=await api("/api/admin/dashboard");
     $("opening").value=data.settings.opening_override;
     data.hours.forEach(hourRow);data.services.forEach(serviceForm);
-    if(data.appointments.length)for(const a of data.appointments){
-      const item=el("div",undefined,{className:"appointment"});item.append(el("strong",a.customer_name),el("p",a.service_name+" · "+new Date(a.starts_at*1000).toLocaleString("es-CO",{timeZone:"America/Bogota"})+" · "+a.status));$("appointments").append(item);
-    }
+    await Promise.all([refreshAppointments(),refreshBlocks()]);
     $("dashboard-message").textContent="";$("dashboard").hidden=false;
   }catch(e){$("dashboard-message").textContent=e.message;}
 })();
+
+
+// Manage owner-created and existing appointments. The server validates authorization and overlaps.
+let editingAppointment=null;
+const localDateTime=seconds=>new Date((seconds-5*3600)*1000).toISOString().slice(0,16);
+const utcSeconds=value=>Math.floor(Date.parse(value+":00-05:00")/1000);
+const dateLabel=seconds=>new Date(seconds*1000).toLocaleString("es-CO",{timeZone:"America/Bogota",dateStyle:"medium",timeStyle:"short"});
+const states={confirmed:"Confirmada",cancelled:"Cancelada",completed:"Completada",no_show:"No asistió"};
+async function refreshAppointments(){
+  const result=await api("/api/admin/appointments");
+  const target=$("appointments");target.replaceChildren();
+  $("appointment-info").textContent=result.appointments.length?"":"No hay citas registradas.";
+  for(const a of result.appointments){
+    const card=el("article",undefined,{className:"appointment"});
+    const headline=el("div",undefined,{className:"owner-heading"});
+    headline.append(el("strong",a.customer_name),el("span",states[a.status]||a.status,{className:"appointment-badge "+a.status}));
+    card.append(headline,el("p",a.service_name+" · "+dateLabel(a.starts_at)+" – "+new Date(a.ends_at*1000).toLocaleTimeString("es-CO",{timeZone:"America/Bogota",hour:"numeric",minute:"2-digit"})),el("p",a.customer_email+(a.customer_phone?" · "+a.customer_phone:"")));
+    if(a.status==="confirmed"){
+      const controls=el("div",undefined,{className:"owner-actions"});
+      const edit=el("button","Editar / reprogramar",{className:"button secondary",type:"button"});
+      edit.addEventListener("click",()=>openAppointment(a).catch(e=>$("appointment-info").textContent=e.message));
+      const cancel=el("button","Cancelar cita",{className:"button secondary danger",type:"button"});
+      cancel.addEventListener("click",async()=>{
+        if(!window.confirm("¿Cancelar esta cita? Se liberará su horario."))return;
+        cancel.disabled=true;
+        try{await api("/api/admin/appointments/"+a.id,"DELETE",{});await refreshAppointments();$("appointment-info").textContent="Cita cancelada.";}
+        catch(e){$("appointment-info").textContent=e.message;cancel.disabled=false;}
+      });
+      controls.append(edit,cancel);card.append(controls);
+    }
+    target.append(card);
+  }
+}
+async function openAppointment(a=null){
+  const data=await api("/api/admin/dashboard");
+  editingAppointment=a;
+  const select=$("a-service");select.replaceChildren(new Option("Seleccionar servicio",""));
+  for(const service of data.services.filter(s=>s.active&&s.duration_minutes||s.id===a?.service_id)){
+    select.add(new Option(service.name+" · "+(service.duration_minutes??a?.duration_minutes)+" min",service.id));
+  }
+  if(a&&!Array.from(select.options).some(o=>o.value===a.service_id))select.add(new Option(a.service_name,a.service_id));
+  select.value=a?.service_id||"";
+  $("appointment-title").textContent=a?"Editar cita":"Nueva cita";
+  $("a-start").value=a?localDateTime(a.starts_at):"";
+  $("a-start").min=a?"":localDateTime(Math.floor(Date.now()/60000)*60);
+  $("a-name").value=a?.customer_name||"";$("a-email").value=a?.customer_email||"";$("a-phone").value=a?.customer_phone||"";
+  $("appointment-form-message").textContent=select.options.length===1?"Configura primero la duración de un servicio.":"";
+  $("appointment-dialog").showModal();
+}
+$("new-appointment").addEventListener("click",()=>openAppointment().catch(e=>$("appointment-info").textContent=e.message));
+$("appointment-form").addEventListener("submit",async event=>{
+  event.preventDefault();const button=event.submitter,message=$("appointment-form-message");button.disabled=true;message.textContent="Guardando…";
+  try{
+    const body={service_id:$("a-service").value,starts_at:utcSeconds($("a-start").value),customer_name:$("a-name").value,customer_email:$("a-email").value,customer_phone:$("a-phone").value};
+    if(!Number.isFinite(body.starts_at))throw Error("Fecha inválida.");
+    await api(editingAppointment?"/api/admin/appointments/"+editingAppointment.id:"/api/admin/appointments",editingAppointment?"PUT":"POST",body);
+    $("appointment-dialog").close();await refreshAppointments();$("appointment-info").textContent="Cita guardada. No se ha enviado correo.";
+  }catch(e){message.textContent=e.message;}finally{button.disabled=false;}
+});
+async function refreshBlocks(){
+  const result=await api("/api/admin/blocks");$("blocks").replaceChildren();
+  $("block-message").textContent=result.blocks.length?"":"No hay bloqueos futuros.";
+  for(const b of result.blocks){
+    const card=el("article",undefined,{className:"appointment"});
+    card.append(el("strong",dateLabel(b.starts_at)+" – "+dateLabel(b.ends_at)),el("p",b.reason||"Horario bloqueado"));
+    const button=el("button","Quitar bloqueo",{className:"button secondary",type:"button"});
+    button.addEventListener("click",async()=>{
+      if(!window.confirm("¿Liberar este intervalo?"))return;
+      button.disabled=true;try{await api("/api/admin/blocks/"+b.id,"DELETE",{});await refreshBlocks();}catch(e){$("block-message").textContent=e.message;button.disabled=false;}
+    });
+    card.append(button);$("blocks").append(card);
+  }
+}
+$("new-block").addEventListener("click",()=>{
+  $("block-form").reset();$("block-form-message").textContent="";$("block-dialog").showModal();
+});
+$("block-form").addEventListener("submit",async event=>{
+  event.preventDefault();const button=event.submitter,message=$("block-form-message");button.disabled=true;message.textContent="Guardando…";
+  try{
+    const starts_at=utcSeconds($("b-start").value),ends_at=utcSeconds($("b-end").value);
+    if(!Number.isFinite(starts_at)||!Number.isFinite(ends_at))throw Error("Completa ambas fechas.");
+    await api("/api/admin/blocks","POST",{starts_at,ends_at,reason:$("b-reason").value});
+    $("block-dialog").close();await refreshBlocks();$("block-message").textContent="Horario bloqueado.";
+  }catch(e){message.textContent=e.message;}finally{button.disabled=false;}
+});
