@@ -1,3 +1,4 @@
+import {durationLabel} from "./duration.js";
 "use strict";
 const nav = document.querySelector("#main-nav");
 const menuToggle = document.querySelector(".menu-toggle");
@@ -56,7 +57,7 @@ async function chooseSlot(service,date,starts_at,duration){
     const t=Number(b.dataset.start);
     if(t>=starts_at&&t<finish){b.classList.add("selected-slot");if(!b.disabled)b.setAttribute("aria-pressed","true");}
   });
-  document.querySelector("#selected-summary").textContent=calendarService.selectedOptions[0].textContent.split(" · ")[0]+" · "+rangeDate(date)+" · "+formatTime(starts_at)+" – "+formatTime(finish)+" ("+duration+" min)";
+  document.querySelector("#selected-summary").textContent=calendarService.selectedOptions[0].textContent.split(" · ")[0]+" · "+rangeDate(date)+" · "+formatTime(starts_at)+" – "+formatTime(finish)+" ("+durationLabel(duration)+")";
   panel.hidden=false;form.hidden=true;message.textContent="Comprobando reserva…";
   await refreshConfig();if(chosen!==selected)return;
   message.textContent=bookingConfig.mode==="closed"?"Horario seleccionado. Las reservas públicas todavía no están habilitadas.":bookingConfig.mode==="test"?"Esta cita será de prueba y no enviará correos.":"";
@@ -132,7 +133,7 @@ async function loadCalendar(clearMessage=true){
       fragment.append(tr);
     }
     calendarTable.tBodies[0].append(fragment);
-    calendarStatus.textContent=!data.hasHours?"La dueña aún no ha configurado los horarios de atención.":!service?"Selecciona un servicio para saber en cuáles espacios cabe la cita.":!data.durationMinutes?"Este servicio todavía no tiene duración configurada.":"Elige la hora de inicio. Se seleccionarán "+data.durationMinutes+" minutos.";
+    calendarStatus.textContent=!data.hasHours?"La dueña aún no ha configurado los horarios de atención.":!service?"Selecciona un servicio para saber en cuáles espacios cabe la cita.":!data.durationMinutes?"Este servicio todavía no tiene duración configurada.":"Elige la hora de inicio. Se seleccionarán "+durationLabel(data.durationMinutes)+".";
   }catch(e){if(revision===weekRevision)calendarStatus.textContent=e.message||"No se pudo consultar el calendario.";}
 }
 calendarService.addEventListener("change",loadCalendar);
@@ -160,10 +161,10 @@ loadCalendar();
       card.hidden=filter!=="all"&&filter!==s.category;
       card.append(create("span",categories[s.category]||"Servicio","category"),create("h3",s.name));
       if(s.description)card.append(create("p",s.description));
-      const meta=[s.price_cop===null?"":currency.format(s.price_cop),s.duration_minutes===null?"":s.duration_minutes+" min"].filter(Boolean).join(" · ");
+      const meta=[s.price_cop===null?"":currency.format(s.price_cop),s.duration_minutes===null?"":durationLabel(s.duration_minutes)].filter(Boolean).join(" · ");
       if(meta)card.append(create("p",meta));
       const button=create("button","Consultar cita");button.type="button";button.addEventListener("click",()=>goToCalendar(s.id));card.append(button);grid.append(card);
-      calendarService.add(new Option(s.name+(s.duration_minutes?" · "+s.duration_minutes+" min":" · duración pendiente"),s.id));
+      calendarService.add(new Option(s.name+(s.duration_minutes?" · "+durationLabel(s.duration_minutes):" · duración pendiente"),s.id));
     });
     if(!grid.children.length)grid.append(create("p","No hay servicios publicados."));
     if([...calendarService.options].some(o=>o.value===current))calendarService.value=current;

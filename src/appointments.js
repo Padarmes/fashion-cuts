@@ -31,7 +31,7 @@ export async function createAppointment(db,data){
   if(!service||!service.duration_minutes)return error("Configura la duración del servicio antes de agendar.");
   const id=crypto.randomUUID();
   const duration=data.duration_minutes===undefined?service.duration_minutes:data.duration_minutes;
-  if(!validDuration(duration))return error("La duración debe ser de 5 a 720 minutos.");
+  if(!validDuration(duration))return error("La duración debe ser entre 0:05 y 12:00 (horas:minutos).");
   const end=data.starts_at+duration*60;
   try{
     await db.prepare("INSERT INTO appointments(id,service_id,service_name,duration_minutes,price_cop,starts_at,ends_at,customer_name,customer_email,customer_phone,source) VALUES(?,?,?,?,?,?,?,?,?,?, 'owner')")
@@ -52,7 +52,7 @@ export async function updateAppointment(db,id,data){
     if(!service||!service.duration_minutes)return error("El nuevo servicio no tiene duración configurada.");
   }
   const duration=data.duration_minutes===undefined?service.duration_minutes:data.duration_minutes;
-  if(!validDuration(duration))return error("La duración debe ser de 5 a 720 minutos.");
+  if(!validDuration(duration))return error("La duración debe ser entre 0:05 y 12:00 (horas:minutos).");
   try{
     const result=await db.prepare("UPDATE appointments SET service_id=?,service_name=?,duration_minutes=?,price_cop=?,starts_at=?,ends_at=?,customer_name=?,customer_email=?,customer_phone=?,updated_at=unixepoch() WHERE id=? AND status='confirmed'")
       .bind(service.id,service.name,duration,service.price_cop,data.starts_at,data.starts_at+duration*60,contact.name,contact.email,contact.phone,id).run();

@@ -64,3 +64,5 @@ La reserva pública se inicia desde el calendario: los botones de cita desplazan
 ### Agenda privada semanal
 
 En Mi salón, Teya dispone de una única agenda semanal para citas y bloqueos. Pulsar una hora libre permite elegir entre crear una cita o bloquear ese intervalo; pulsar una cita o bloqueo muestra sus detalles y permite editar o cancelar/quitar. Los encabezados de los días permiten bloquear un día completo (hoy, solo el tiempo restante), y se puede mostrar el día completo de 24 horas. La navegación incluye 90 días anteriores y hasta 366 días futuros; los intervalos de creación están sujetos a los límites del servidor. El endpoint privado requiere sesión de la dueña; el público no devuelve nombres, correos ni motivos.
+
+Las duraciones de servicios y citas individuales se muestran y editan en formato horas:minutos (h:mm), por ejemplo 0:30, 1:30 o 2:30. También se admite escribir una hora entera (2 se convierte en 2:00). Internamente se conservan los minutos enteros en D1, sin migraciones ni modificaciones a citas existentes. El rango admitido es 0:05–12:00.

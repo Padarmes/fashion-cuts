@@ -1,3 +1,4 @@
+import {formatDuration,durationLabel,parseDuration} from "./duration.js";
 "use strict";
 const $=id=>document.getElementById(id),days=["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
 function el(tag,text,attrs={}){
@@ -30,15 +31,22 @@ function serviceForm(s){
   const fields=el("div",undefined,{className:"service-fields"});
   const name=el("input",undefined,{value:s.name,required:true,maxLength:100});
   const description=el("textarea",undefined,{value:s.description,maxLength:1000});
-  const duration=el("input",undefined,{type:"number",min:5,max:720,value:s.duration_minutes??"",step:1,placeholder:"Sin definir"});
+  const duration=el("input",undefined,{type:"text",value:formatDuration(s.duration_minutes),placeholder:"Ej. 1:30",maxLength:5,pattern:"[0-9]{1,2}(:[0-5][0-9])?",title:"Horas:minutos, de 0:05 a 12:00"});
+  duration.addEventListener("blur",()=>{const value=parseDuration(duration.value);if(Number.isFinite(value))duration.value=formatDuration(value);});
   const price=el("input",undefined,{type:"number",min:0,max:100000000,value:s.price_cop??"",step:1,placeholder:"Sin definir"});
   const active=el("input",undefined,{type:"checkbox",checked:Boolean(s.active)});
   const activeLabel=el("label","Visible en la página");activeLabel.prepend(active);
   const button=el("button","Guardar servicio",{className:"button",type:"submit"});
   const status=el("p","",{className:"form-message"});status.setAttribute("role","status");
-  fields.append(label("Nombre",name),label("Duración (min)",duration),label("Precio (COP)",price));
+  fields.append(label("Nombre",name),label("Duración (h:mm)",duration),label("Precio (COP)",price));
   form.append(fields,label("Descripción",description),activeLabel,button,status);
-  form.addEventListener("submit",e=>{e.preventDefault();action(button,status,()=>api("/api/admin/services/"+encodeURIComponent(s.id),"PUT",{name:name.value,description:description.value,duration_minutes:duration.value===""?null:Number(duration.value),price_cop:price.value===""?null:Number(price.value),active:active.checked}));});
+  form.addEventListener("submit",e=>{
+    e.preventDefault();
+    const minutes=duration.value.trim()===""?null:parseDuration(duration.value);
+    if(minutes!==null&&!Number.isFinite(minutes)){status.textContent="Introduce una duración entre 0:05 y 12:00 (horas:minutos).";duration.focus();return;}
+    duration.value=minutes===null?"":formatDuration(minutes);
+    action(button,status,()=>api("/api/admin/services/"+encodeURIComponent(s.id),"PUT",{name:name.value,description:description.value,duration_minutes:minutes,price_cop:price.value===""?null:Number(price.value),active:active.checked}));
+  });
   $("services").append(form);
 }
 $("logout").addEventListener("click",async()=>{try{await api("/api/auth/logout","POST",{});location.replace("/iniciar/");}catch(e){$("dashboard-message").textContent=e.message;}});
@@ -63,7 +71,7 @@ async function openAppointment(a=null,chosenStart=null){
   editingAppointment=a;
   const select=$("a-service");select.replaceChildren(new Option("Seleccionar servicio",""));
   for(const service of data.services.filter(s=>s.active&&s.duration_minutes||s.id===a?.service_id)){
-    const option=new Option(service.name+" · "+(service.duration_minutes??a?.duration_minutes)+" min",service.id);
+    const option=new Option(service.name+" · "+durationLabel(service.duration_minutes??a?.duration_minutes),service.id);
     option.dataset.duration=service.duration_minutes??a?.duration_minutes??"";select.add(option);
   }
   if(a&&!Array.from(select.options).some(o=>o.value===a.service_id))select.add(new Option(a.service_name,a.service_id));
@@ -71,29 +79,31 @@ async function openAppointment(a=null,chosenStart=null){
   $("appointment-title").textContent=a?"Editar cita":"Nueva cita";
   $("a-start").value=a?localDateTime(a.starts_at):chosenStart!==null?localDateTime(chosenStart):"";
   $("cancel-appointment").hidden=!a;
-  $("a-duration").value=a?.duration_minutes??"";updateEndPreview();
+  $("a-duration").value=formatDuration(a?.duration_minutes);updateEndPreview();
   $("a-start").min=a?"":localDateTime(Math.floor(Date.now()/60000)*60);
   $("a-name").value=a?.customer_name||"";$("a-email").value=a?.customer_email||"";$("a-phone").value=a?.customer_phone||"";
   $("appointment-form-message").textContent=select.options.length===1?"Configura primero la duración de un servicio.":"";
   $("appointment-dialog").showModal();
 }
 function updateEndPreview(){
-  const start=utcSeconds($("a-start").value),duration=Number($("a-duration").value);
+  const start=utcSeconds($("a-start").value),duration=parseDuration($("a-duration").value);
   $("a-end-preview").textContent=Number.isFinite(start)&&Number.isInteger(duration)&&duration>=5&&duration<=720?"Termina: "+dateLabel(start+duration*60):"";
 }
 $("a-service").addEventListener("change",()=>{
   const select=$("a-service");
-  $("a-duration").value=select.value===editingAppointment?.service_id?editingAppointment.duration_minutes:select.selectedOptions[0]?.dataset.duration||"";
+  $("a-duration").value=formatDuration(select.value===editingAppointment?.service_id?editingAppointment.duration_minutes:Number(select.selectedOptions[0]?.dataset.duration)||null);
   updateEndPreview();
 });
 $("a-start").addEventListener("input",updateEndPreview);
 $("a-duration").addEventListener("input",updateEndPreview);
+$("a-duration").addEventListener("blur",()=>{const duration=parseDuration($("a-duration").value);if(Number.isFinite(duration))$("a-duration").value=formatDuration(duration);updateEndPreview();});
 $("new-appointment").addEventListener("click",()=>openAppointment().catch(e=>$("owner-agenda-message").textContent=e.message));
 $("appointment-form").addEventListener("submit",async event=>{
   event.preventDefault();const button=event.submitter,message=$("appointment-form-message");button.disabled=true;message.textContent="Guardando…";
   try{
-    const body={service_id:$("a-service").value,starts_at:utcSeconds($("a-start").value),duration_minutes:Number($("a-duration").value),customer_name:$("a-name").value,customer_email:$("a-email").value,customer_phone:$("a-phone").value};
+    const body={service_id:$("a-service").value,starts_at:utcSeconds($("a-start").value),duration_minutes:parseDuration($("a-duration").value),customer_name:$("a-name").value,customer_email:$("a-email").value,customer_phone:$("a-phone").value};
     if(!Number.isFinite(body.starts_at))throw Error("Fecha inválida.");
+    if(!Number.isFinite(body.duration_minutes))throw Error("Introduce una duración entre 0:05 y 12:00 (horas:minutos).");
     await api(editingAppointment?"/api/admin/appointments/"+editingAppointment.id:"/api/admin/appointments",editingAppointment?"PUT":"POST",body);
     $("appointment-dialog").close();await refreshOwnerWeek();$("owner-agenda-message").textContent="Cita guardada.";
   }catch(e){message.textContent=e.message;}finally{button.disabled=false;}
@@ -164,7 +174,7 @@ function eventMenu(item,type){
   const details=$("event-details");details.replaceChildren();
   $("event-title").textContent=type==="booked"?"Detalle de cita":"Horario bloqueado";
   if(type==="booked"){
-    details.append(el("strong",(item.is_test?"Prueba · ":"")+item.customer_name),el("p",item.service_name+" · "+item.duration_minutes+" min"),el("p",item.customer_email+(item.customer_phone?" · "+item.customer_phone:"")),el("p",states[item.status]||item.status));
+    details.append(el("strong",(item.is_test?"Prueba · ":"")+item.customer_name),el("p",item.service_name+" · "+durationLabel(item.duration_minutes)),el("p",item.customer_email+(item.customer_phone?" · "+item.customer_phone:"")),el("p",states[item.status]||item.status));
   }else details.append(el("strong",item.reason||"Bloqueo de disponibilidad"));
   details.append(el("p",dateLabel(item.starts_at)+" – "+dateLabel(item.ends_at)));
   $("event-edit").hidden=type==="booked"&&item.status!=="confirmed";
